@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
-import { checkInLookupSchema } from '@hajj/contracts/schemas/booking'
 import type { CheckInLookupDto } from '@hajj/contracts/types/frontDesk'
 import { addDays } from '@hajj/contracts/utils/dates'
+import { receiptCodeFrom } from '@hajj/contracts/utils/receiptLink'
+import { usableLinkedCode } from '../../../utils/frontDeskLink'
 import { arrivalsOf, bookerName, departuresOf } from '../../../utils/occupancy'
 
 /**
- * The front desk (v7 §12, §17; `booking.checkIn`): open a booking from its receipt — the QR code typed in by a
- * handheld scanner, read by the camera, or the booking number — then check its pilgrims in on its page. Today's
- * arrivals and departures (with `occupancy.view`), with how many pilgrims still lack their details.
+ * The front desk (v7 §12, §17; `booking.checkIn`): open a booking from its receipt — its QR code opened by a phone
+ * camera (a link to this page with the code after `#`), typed in by a handheld scanner or read by the camera here, or
+ * the booking number — then check its pilgrims in on its page. Today's arrivals and departures (with
+ * `occupancy.view`), with how many pilgrims still lack their details.
  */
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
@@ -21,8 +23,8 @@ const seesDay = computed(() => ready.value && access.value.canInHotel('occupancy
 const canScan = computed(() => import.meta.client && 'BarcodeDetector' in globalThis)
 
 const code = ref({ receiptToken: '' })
-/** A receipt code is what its QR holds: anything else is said at once, in words the desk understands. */
-const validate = (state: typeof code.value) => (checkInLookupSchema.safeParse({ receiptToken: state.receiptToken.trim() }).success ? [] : [{ name: 'receiptToken', message: t('desk.notAReceipt') }])
+/** A receipt's QR holds its code, or a link carrying it: anything else is said at once, in words the desk understands. */
+const validate = (state: typeof code.value) => (receiptCodeFrom(state.receiptToken) !== null ? [] : [{ name: 'receiptToken', message: t('desk.notAReceipt') }])
 const lookup = useMutation({
   mutationFn: (receiptToken: string) => api<CheckInLookupDto>('/check-in/lookup', { method: 'POST', body: { receiptToken } }),
   onSuccess: async (found) => {
@@ -31,7 +33,21 @@ const lookup = useMutation({
     await navigateTo(`/bookings/${found.bookingId}`)
   },
 })
-const lookUp = (receiptToken: string) => lookup.mutate(receiptToken.trim())
+/** What was scanned, typed or linked: only the code itself is sent (a link's code, never the link). */
+const lookUp = (scanned: string) => lookup.mutate(receiptCodeFrom(scanned) ?? scanned.trim())
+// A receipt's QR link: its code, taken out of the address on arrival, opens the booking once this desk is known —
+// used once, on this page only and while fresh; a stale or other page's code is dropped (and without check-in rights
+// here, the page says so and nothing is looked up).
+const linked = useLinkedReceiptCode()
+const route = useRoute()
+watch(ready, (isReady) => {
+  if (!isReady || !linked.value) return
+  const linkedCode = usableLinkedCode(linked.value, route.path, Date.now())
+  linked.value = null
+  if (linkedCode === null) return
+  code.value = { receiptToken: linkedCode }
+  if (allowed.value) lookUp(linkedCode)
+}, { immediate: true })
 const scanning = ref(false)
 const number = ref('')
 const findNumber = () => navigateTo({ path: '/bookings', query: { hotel: hotel.value?.code, q: number.value.trim() || undefined } })

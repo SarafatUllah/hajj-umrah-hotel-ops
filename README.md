@@ -197,8 +197,16 @@ frontend's origin in `ALLOWED_ORIGINS` and runs with `TRUST_PROXY=true` behind t
 Runtime variables of a frontend: `NUXT_API_PROXY_TARGET` (the API's internal origin), `NUXT_API_PROXY_TRUST_PROXY`
 (`true` only when the frontend itself sits behind one proxy that sets `X-Forwarded-For`) and, for the public site and
 the agency portal, `NUXT_PUBLIC_ORGANIZATION_SLUG` (the organization whose hotels they sell; default `demo`, so set it) and, for the public site,
-`NUXT_PUBLIC_TURNSTILE_SITE_KEY` (the Cloudflare Turnstile site key). Lint, typecheck and
+`NUXT_PUBLIC_TURNSTILE_SITE_KEY` (the Cloudflare Turnstile site key) and, for the public site and the agency portal,
+`NUXT_PUBLIC_OPS_CONSOLE_URL` (the ops console's public address: a receipt's QR code opens its front desk with the
+check-in code filled in, after `#` so no server sees it; unset, the QR holds the bare code). Lint, typecheck and
 unit tests of every package run with the root `pnpm lint`, `pnpm typecheck` and `pnpm test:unit`.
+
+**Open each frontend on its own host name in development**, e.g. `http://site.localhost:3001`,
+`http://agency.localhost:3002` and `http://ops.localhost:3003` (browsers resolve `*.localhost` to this machine), and
+list those origins in `ALLOWED_ORIGINS`. Browsers share cookies between ports of one host, and every principal uses
+the same session cookie: on plain `localhost`, signing in to one app signs you out of the others. Deployed, each app
+has its own host, so this never happens there.
 
 ## Environment and deployment
 

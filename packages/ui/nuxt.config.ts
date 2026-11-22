@@ -41,6 +41,11 @@ export default defineNuxtConfig({
       session: { mePath: '', signOutPath: '', signOutEverywherePath: '', signInPath: '/login', homePath: '/' },
       /** The organization whose hotels the app shows (`NUXT_PUBLIC_ORGANIZATION_SLUG`; the portal and the public site). */
       organizationSlug: '',
+      /**
+       * The ops console's public address (`NUXT_PUBLIC_OPS_CONSOLE_URL`, e.g. `https://ops.example.com`): a receipt's
+       * QR code opens its front desk with the check-in code filled in. Empty: the QR holds the bare code.
+       */
+      opsConsoleUrl: '',
     },
   },
   // Every page and proxied API response (an app's own route rules merge with these).

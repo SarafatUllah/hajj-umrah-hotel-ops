@@ -19,6 +19,8 @@ type Confirming = { kind: 'check-out' | 'no-show' | 'remove', guest: GuestSlotDt
 
 const { t } = useI18n()
 const route = useRoute()
+/** This console's own address: its receipts' QR codes open its front desk. */
+const consoleOrigin = useRequestURL().origin
 const api = useApi()
 const format = useFormat()
 const notify = useNotify()
@@ -231,7 +233,7 @@ const printReceipt = () => window.print()
 
       <section v-if="receipt.data.value" aria-labelledby="receipt-heading" class="surface-panel flex flex-col items-center gap-4 p-6">
         <h2 id="receipt-heading" class="text-section self-start">{{ t('receipt.title') }}</h2>
-        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" />
+        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" :hotel-code="receipt.data.value.hotel.code" :link-base="consoleOrigin" />
         <UButton color="neutral" variant="outline" icon="i-lucide-printer" class="print:hidden" @click="printReceipt">{{ t('receipt.print') }}</UButton>
       </section>
 
