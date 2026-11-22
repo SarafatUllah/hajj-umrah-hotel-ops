@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, inject, it } from 'vitest'
 import { tenantRepos } from '../../server/repositories'
 import { AgencyUserRepository } from '../../server/repositories/accounts'
-import { hashPassword } from '../../server/utils/password'
+import { hashPassword } from '../../server/security/password'
 import { makeAgency } from '../support/bookingFixtures'
 import { makeStayHotel } from '../support/stayFixtures'
 import { apiClient } from './support/client'

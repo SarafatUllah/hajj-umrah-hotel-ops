@@ -1,5 +1,9 @@
 import { hash, verify } from '@node-rs/argon2'
 
+// Kept out of `server/utils` on purpose: that folder is auto-imported, and nuxt-auth-utils auto-imports its own
+// (scrypt) `hashPassword`/`verifyPassword`. Two auto-imports of one name make Nitro warn on every build and leave an
+// un-imported call to whichever wins. Import these by path.
+
 // OWASP-recommended minimum for Argon2id (also this package's defaults —
 // set explicitly so the policy is documented and stable if defaults change).
 //

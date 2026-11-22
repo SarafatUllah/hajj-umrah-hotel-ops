@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hashPassword, verifyPassword, TIMING_SAFETY_DUMMY_HASH } from '../../../server/utils/password'
+import { hashPassword, verifyPassword, TIMING_SAFETY_DUMMY_HASH } from '../../../server/security/password'
 
 describe('password hashing', () => {
   it('verifies a correct password', async () => {

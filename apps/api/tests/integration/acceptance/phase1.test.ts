@@ -19,7 +19,7 @@ import { cancelRoomBlock, createRoomBlock, listRoomBlocks } from '../../../serve
 import { getRoomCalendar } from '../../../server/services/roomCalendarService'
 import { getRoom, listRooms } from '../../../server/services/roomService'
 import { closeDb } from '../../../server/utils/db'
-import { hashPassword } from '../../../server/utils/password'
+import { hashPassword } from '../../../server/security/password'
 import { listHotelAuditQuerySchema } from '@hajj/contracts/schemas/hotel'
 import { listRoomsQuerySchema } from '@hajj/contracts/schemas/room'
 import { listRoomBlocksQuerySchema } from '@hajj/contracts/schemas/roomBlock'

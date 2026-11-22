@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { and, eq, sql } from 'drizzle-orm'
 import { organization, appUser, role, permission, rolePermission, userRole } from '@hajj/db/schema'
-import { hashPassword } from '../../../server/utils/password'
+import { hashPassword } from '../../../server/security/password'
 import { authenticate } from '../../../server/services/auth.service'
 import { resolveAuthContext } from '../../../server/security/authContext'
 import { closeTestDb, getTestDb, truncateAllTables } from '../support/testDb'

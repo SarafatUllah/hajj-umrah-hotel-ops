@@ -8,7 +8,7 @@ import type { AuthContext } from '../../../server/security/authContext'
 import type { OrganizationScope } from '../../../server/security/scope'
 import { addAgencyUser, changeAgencyPassword, changeAgencyStatus, createAgency, getAgency, getAgencyMe, listAgencies, loginAgencyUser, registerAgency, resetAgencyUserPassword, updateAgencyUser } from '../../../server/services/accounts'
 import { login } from '../../../server/services/auth.service'
-import { hashPassword } from '../../../server/utils/password'
+import { hashPassword } from '../../../server/security/password'
 import { makeOrg, makeUser } from '../../support/fixtures'
 import { closeTestDb, getTestDb, truncateAllTables } from '../support/testDb'
 
