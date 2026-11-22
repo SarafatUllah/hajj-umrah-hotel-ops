@@ -5,7 +5,8 @@ export default defineNuxtConfig({
   // Every response (a route that needs its own, such as a passport image's sandbox policy, sets it over these).
   // API answers are personal data (guest lists, passport numbers, receipt tokens): no shared cache may keep them.
   routeRules: { '/**': { headers: { ...SECURITY_HEADERS } }, '/api/**': { headers: { 'cache-control': 'no-store' } } },
-  devtools: { enabled: true },
+  // The API serves no pages, so Nuxt DevTools has nothing to inspect (the frontends turn it off too).
+  devtools: { enabled: false },
   modules: ['@nuxt/eslint', 'nuxt-auth-utils'],
   // Nuxt's generated app-level tsconfig (.nuxt/tsconfig.json) does not
   // include `server/**/*` directly, but `nuxt typecheck` still pulls
