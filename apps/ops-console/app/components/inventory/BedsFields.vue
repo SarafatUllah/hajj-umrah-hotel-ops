@@ -3,7 +3,8 @@ import { hajiForBeds } from '../../utils/inventory'
 
 /**
  * Beds as single and double beds, and the Haji they sleep (§1.4): a double bed sleeps two, a single one. Changing the
- * beds fills in that Haji; the Haji stays editable (extra beds, or a lower limit, are the hotel's call). `beds` is the
+ * beds fills in that Haji (again, each time the beds change); the Haji stays editable — extra beds, or a lower limit,
+ * are the hotel's call. A room has at least one bed, so each field stops where the other is empty. `beds` is the
  * total the API keeps and `doubles` how many of them are double; field names follow the form's own (`bedsName` …).
  */
 /** `describedBy`: a note the three inputs point to (`aria-describedby`), such as the room type's "defaults apply to new rooms". */
@@ -24,10 +25,10 @@ function setBeds(nextSingles: number, nextDoubles: number): void {
 <template>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
     <UFormField :label="t('beds.single')" :name="bedsName" required>
-      <UInputNumber :model-value="singles" :min="0" :max="MAX_BEDS - doubles" :aria-describedby="describedBy" class="w-full" @update:model-value="value => setBeds(value ?? 0, doubles)" />
+      <UInputNumber :model-value="singles" :min="doubles > 0 ? 0 : 1" :max="MAX_BEDS - doubles" :aria-describedby="describedBy" class="w-full" @update:model-value="value => setBeds(value ?? 0, doubles)" />
     </UFormField>
     <UFormField :label="t('beds.double')" :name="doublesName">
-      <UInputNumber :model-value="doubles" :min="0" :max="MAX_BEDS - singles" :aria-describedby="describedBy" class="w-full" @update:model-value="value => setBeds(singles, value ?? 0)" />
+      <UInputNumber :model-value="doubles" :min="singles > 0 ? 0 : 1" :max="MAX_BEDS - singles" :aria-describedby="describedBy" class="w-full" @update:model-value="value => setBeds(singles, value ?? 0)" />
     </UFormField>
     <UFormField :label="hajiLabel ?? t('capacity.hajiLabel')" :help="t('beds.hajiFilled')" :name="hajiName" required>
       <UInputNumber v-model="haji" :min="0" :max="MAX_BEDS" :aria-describedby="describedBy" class="w-full" />

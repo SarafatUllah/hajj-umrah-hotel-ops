@@ -145,6 +145,8 @@ export interface CalendarSegment {
   /** Can the room be sold on these nights (in inventory and not covered by a sale-blocking block)? */
   sellable: boolean
   physicalBeds: number | null
+  /** How many of `physicalBeds` are double beds (null out of inventory). */
+  doubleBeds: number | null
   sellableCapacity: number | null
   capacitySource: CapacitySource | null
   periodId: string | null

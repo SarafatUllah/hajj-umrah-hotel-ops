@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
-import { hajiForBeds, roomNumberPreview, signed, timelineOf, timelineWindow } from '../app/utils/inventory'
+import { bedLayout, hajiForBeds, roomNumberPreview, signed, timelineOf, timelineWindow } from '../app/utils/inventory'
 
 describe('the bulk rooms preview (§27)', () => {
   it('a range gives its numbers as the API will store them', () => {
@@ -102,6 +102,12 @@ describe('the Haji a bed layout sleeps (§1.4)', () => {
     expect(hajiForBeds(4, 0)).toBe(4)
     expect(hajiForBeds(1, 1)).toBe(3)
     expect(hajiForBeds(0, 2)).toBe(4)
+  })
+
+  it('a layout is said only when some beds are double: the doubles, then the singles left', () => {
+    expect(bedLayout(4, 0)).toBeNull()
+    expect(bedLayout(2, 1)).toEqual({ doubles: 1, singles: 1 })
+    expect(bedLayout(2, 2)).toEqual({ doubles: 2, singles: 0 })
   })
 })
 

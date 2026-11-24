@@ -37,14 +37,16 @@ function genRoom(rng: Rng, index: number, span: number): RoomCalendarInput {
   for (let k = 0; k < versionCount; k++) {
     const len = int(1, 200)
     const open = k === versionCount - 1 && next() < 0.5
-    versions.push({ validFrom: day(cursor), validTo: open ? null : day(cursor + len - 1), physicalBeds: int(1, 8), sellableCapacity: int(0, 8) })
+    const beds = int(1, 8)
+    versions.push({ validFrom: day(cursor), validTo: open ? null : day(cursor + len - 1), physicalBeds: beds, doubleBeds: int(0, Math.min(beds, 2)), sellableCapacity: int(0, 8) })
     cursor += len + (next() < 0.3 ? int(1, 20) : 0)
   }
   const overrides: RoomCalendarInput['overrides'] = []
   let at = int(-30, span)
   for (let k = 0, n = int(0, 4); k < n; k++) {
     const len = int(1, 90)
-    overrides.push({ periodId: `p${int(1, 6)}`, validFrom: day(at), validTo: day(at + len - 1), physicalBeds: int(1, 9), sellableCapacity: int(0, 9) })
+    const beds = int(1, 9)
+    overrides.push({ periodId: `p${int(1, 6)}`, validFrom: day(at), validTo: day(at + len - 1), physicalBeds: beds, doubleBeds: int(0, Math.min(beds, 2)), sellableCapacity: int(0, 9) })
     at += len + int(0, 40)
   }
   const blocks: RoomCalendarInput['blocks'] = []
@@ -70,7 +72,7 @@ const stateKey = (s: object) => JSON.stringify(Object.entries(s).filter(([k]) =>
 /** One night, by plain string comparison. */
 function naiveState(room: RoomCalendarInput, date: string, maintenanceBlocksSales: boolean): State {
   const base = room.versions.find(v => v.validFrom <= date && (v.validTo === null || date <= v.validTo))
-  if (!base) return { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
+  if (!base) return { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, doubleBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
   const override = room.overrides.find(o => o.validFrom <= date && date <= o.validTo)
   const covering = room.blocks.filter(b => b.from <= date && date <= b.to)
   const claimed = (room.claims ?? []).filter(c => c.from <= date && date <= c.to)
@@ -80,6 +82,7 @@ function naiveState(room: RoomCalendarInput, date: string, maintenanceBlocksSale
     status,
     sellable: covering.every(b => b.kind === 'MAINTENANCE' && !maintenanceBlocksSales),
     physicalBeds: (override ?? base).physicalBeds,
+    doubleBeds: (override ?? base).doubleBeds,
     sellableCapacity: (override ?? base).sellableCapacity,
     capacitySource: override ? 'PERIOD_OVERRIDE' : 'BASE',
     periodId: override ? override.periodId : null,
@@ -122,12 +125,12 @@ function naiveSummary(rooms: RoomCalendarInput[], range: NightRange, maintenance
 
 /** The capacity-only run-length encoding the averages use: no segment for nights outside inventory. */
 function naiveCapacitySegments(room: RoomCalendarInput, range: NightRange) {
-  const out: Array<{ from: string, to: string, physicalBeds: number, sellableCapacity: number, source: string, periodId: string | null }> = []
+  const out: Array<{ from: string, to: string, physicalBeds: number, doubleBeds: number, sellableCapacity: number, source: string, periodId: string | null }> = []
   for (let d = toEpochDay(range.from); d <= toEpochDay(range.to); d++) {
     const date = fromEpochDay(d)
     const s = naiveState(room, date, true)
     if (s.status === 'NOT_IN_INVENTORY') continue
-    const cap = { physicalBeds: s.physicalBeds!, sellableCapacity: s.sellableCapacity!, source: s.capacitySource!, periodId: s.periodId }
+    const cap = { physicalBeds: s.physicalBeds!, doubleBeds: s.doubleBeds!, sellableCapacity: s.sellableCapacity!, source: s.capacitySource!, periodId: s.periodId }
     const last = out[out.length - 1]
     if (last && toEpochDay(last.to) + 1 === d && stateKey(last) === stateKey(cap)) last.to = date
     else out.push({ from: date, to: date, ...cap })
@@ -178,7 +181,7 @@ describe('calendar derivation vs an independent per-night reference (seeded, exa
       const from = rng.int(-10, 20)
       const range = { from: day(from), to: day(from + span) }
       const room = genRoom(rng, 0, span)
-      const actual = capacitySegments(room.versions, room.overrides, range).map(s => ({ from: s.from, to: s.to, physicalBeds: s.physicalBeds, sellableCapacity: s.sellableCapacity, source: s.source, periodId: s.periodId }))
+      const actual = capacitySegments(room.versions, room.overrides, range).map(s => ({ from: s.from, to: s.to, physicalBeds: s.physicalBeds, doubleBeds: s.doubleBeds, sellableCapacity: s.sellableCapacity, source: s.source, periodId: s.periodId }))
       expect(actual, `seed ${seed}`).toEqual(naiveCapacitySegments(room, range))
     }
   })
@@ -186,7 +189,7 @@ describe('calendar derivation vs an independent per-night reference (seeded, exa
   it('a room with every block kind overlapping on the same nights reports the highest-precedence status and ALL block ids, sorted', () => {
     const room: RoomCalendarInput = {
       roomId: 'r',
-      versions: [{ validFrom: '2027-01-01', validTo: null, physicalBeds: 4, sellableCapacity: 4 }],
+      versions: [{ validFrom: '2027-01-01', validTo: null, physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }],
       overrides: [],
       blocks: [
         { id: 'c', kind: 'OPERATIONAL_BLOCK', from: '2027-02-01', to: '2027-02-10' },

@@ -26,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [night: string], toggle: [on: boolean] }>()
 const { t, localeProperties } = useI18n()
 const format = useFormat()
+const bedsOf = useBeds()
 const HEADER_ROWS = 4
 const gridRow = computed(() => props.row + HEADER_ROWS + 1)
 
@@ -57,8 +58,7 @@ function describe(segment: CalendarSegment): string {
     const booking = props.refs.bookings[id]
     return booking ? [`${booking.bookingNo} (${booking.agencyName ?? t('calendar.customer')})`] : []
   }).join('; ')
-  const beds = segment.physicalBeds ?? 0
-  const capacity = segment.sellableCapacity === null ? '' : t('capacity.pair', { haji: t('capacity.haji', { count: segment.sellableCapacity }), beds: t('capacity.beds', { count: beds }, beds) })
+  const capacity = segment.sellableCapacity === null ? '' : t('capacity.pair', { haji: t('capacity.haji', { count: segment.sellableCapacity }), beds: bedsOf(segment.physicalBeds ?? 0, segment.doubleBeds ?? 0) })
   return [t('rooms.roomNamed', { room: props.room.roomNumber }), t(`status.inventory.${segment.status}`), `${format.date(segment.from, 'short')} – ${format.date(segment.to, 'short')}`, bookings, block, capacity, season ? t('rooms.seasonSource', { season }) : ''].filter(Boolean).join(t('calendar.separator'))
 }
 

@@ -97,14 +97,14 @@ describe('room calendar / daily summary — success through the real database an
     expect(parsed.rooms).toEqual([
       {
         roomId: h.r101, roomNumber: '101', floor: { id: h.floor.id, level: 1, label: 'First' }, roomType: { id: h.type.id, code: 'QUAD', name: 'Quad' }, features: [],
-        segments: [{ from: '2027-06-01', to: '2027-06-07', status: 'AVAILABLE', sellable: true, physicalBeds: 6, sellableCapacity: 6, capacitySource: 'PERIOD_OVERRIDE', periodId: h.periodId, blockIds: [], bookingIds: [] }],
+        segments: [{ from: '2027-06-01', to: '2027-06-07', status: 'AVAILABLE', sellable: true, physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, capacitySource: 'PERIOD_OVERRIDE', periodId: h.periodId, blockIds: [], bookingIds: [] }],
       },
       {
         roomId: h.r102, roomNumber: '102', floor: { id: h.floor.id, level: 1, label: 'First' }, roomType: { id: h.type.id, code: 'QUAD', name: 'Quad' }, features: [],
         segments: [
-          { from: '2027-06-01', to: '2027-06-02', status: 'AVAILABLE', sellable: true, physicalBeds: 5, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [] },
-          { from: '2027-06-03', to: '2027-06-04', status: 'OPERATIONAL_BLOCK', sellable: false, physicalBeds: 5, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [h.blockId], bookingIds: [] },
-          { from: '2027-06-05', to: '2027-06-07', status: 'AVAILABLE', sellable: true, physicalBeds: 5, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [] },
+          { from: '2027-06-01', to: '2027-06-02', status: 'AVAILABLE', sellable: true, physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [] },
+          { from: '2027-06-03', to: '2027-06-04', status: 'OPERATIONAL_BLOCK', sellable: false, physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [h.blockId], bookingIds: [] },
+          { from: '2027-06-05', to: '2027-06-07', status: 'AVAILABLE', sellable: true, physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [] },
         ],
       },
     ])

@@ -670,7 +670,7 @@
       "NOT_IN_INVENTORY_FOR_PERIOD": "Not in inventory for the whole season",
       "ALREADY_OVERRIDDEN": "Already has seasonal capacity on overlapping nights"
     },
-    "roomChange": "{haji} → {newHaji} Haji, {beds} → {newBeds} beds",
+    "roomChange": "{haji} → {newHaji} Haji, {beds} → {newBeds}",
     "applyRooms": "Apply to {count} room | Apply to {count} rooms",
     "applySkipping": "Apply to {count} room (skip {skipped}) | Apply to {count} rooms (skip {skipped})",
     "applied": "Seasonal capacity applied to {count} room. | Seasonal capacity applied to {count} rooms.",

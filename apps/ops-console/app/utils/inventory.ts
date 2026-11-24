@@ -36,6 +36,11 @@ export function roomNumberPreview(numbering: RoomNumbering): RoomNumberPreview {
   return { numbers: [...seen], invalid, duplicates: [...duplicates], requested }
 }
 
+/** A bed count's layout when some beds are double (`null` when all are single: the count says it all). */
+export function bedLayout(beds: number, doubles: number): { doubles: number, singles: number } | null {
+  return doubles > 0 ? { doubles, singles: beds - doubles } : null
+}
+
 /** The Haji a bed layout sleeps: one per single bed, two per double (what a form fills in; the Haji stays editable). */
 export function hajiForBeds(singles: number, doubles: number): number {
   return singles + 2 * doubles

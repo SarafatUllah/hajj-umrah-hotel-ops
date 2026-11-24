@@ -33,8 +33,9 @@ watch(open, (isOpen) => {
 const preview = computed(() => roomNumberPreview(numbering.value))
 const typeDefaults = computed(() => types.byId(form.value.roomTypeId))
 const bedsOf = useBeds()
-// Own capacity starts from the type's, beds and all, so only the difference is typed.
-watch(() => form.value.ownCapacity, (own) => {
+// Own capacity starts from the type's, beds and all, so only the difference is typed; choosing another type while it
+// is on starts again from that type's.
+watch([() => form.value.ownCapacity, () => form.value.roomTypeId], ([own]) => {
   const type = typeDefaults.value
   if (!own || !type) return
   form.value = { ...form.value, physicalBeds: type.defaultPhysicalBeds, doubleBeds: type.defaultDoubleBeds, sellableCapacity: type.defaultSellableCapacity }

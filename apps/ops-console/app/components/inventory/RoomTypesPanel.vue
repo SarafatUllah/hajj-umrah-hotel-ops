@@ -73,7 +73,7 @@ const setActive = useMutation({
           <tr v-for="type in types.data.value" :key="type.id" :class="{ 'text-(--fg-muted)': !type.isActive }">
             <td class="px-4 py-3 font-medium"><bdi>{{ type.name }}</bdi></td>
             <td class="px-4 py-3" dir="ltr">{{ type.code }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-end tabular">{{ type.defaultPhysicalBeds }}<span v-if="type.defaultDoubleBeds" class="text-small text-(--fg-muted)"> · {{ t('beds.doubles', { count: type.defaultDoubleBeds }) }}</span></td>
+            <td class="whitespace-nowrap px-4 py-3 text-end tabular">{{ type.defaultPhysicalBeds }}<span v-if="type.defaultDoubleBeds" class="text-small text-(--fg-muted)"> · {{ t('beds.doubles', { count: type.defaultDoubleBeds }, type.defaultDoubleBeds) }}</span></td>
             <td class="px-4 py-3 text-end tabular">{{ type.defaultSellableCapacity }}</td>
             <td class="px-4 py-3 text-end tabular">{{ usage.data.value ? (usage.data.value[type.id] ?? 0) : '—' }}</td>
             <td class="px-4 py-3"><UBadge :color="type.isActive ? 'success' : 'neutral'" variant="soft">{{ type.isActive ? t('floors.active') : t('floors.inactive') }}</UBadge></td>

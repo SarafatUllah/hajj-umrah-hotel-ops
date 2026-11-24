@@ -67,8 +67,9 @@ export type OverrideSpec =
   | { mode: 'DELTA', deltaBeds: number, deltaSellable: number }
 
 /**
- * DELTA is applied to the room's BASE capacity on the period's first night. The double beds are the room's own (at
- * most the season's beds: a DELTA adds or removes single beds) unless an ABSOLUTE spec names them.
+ * DELTA is applied to the room's BASE capacity on the period's first night. The double beds are the room's own unless
+ * an ABSOLUTE spec names them: a DELTA adds or removes single beds, and only once it removes more beds than the room
+ * has singles do doubles go (the doubles kept are at most the season's beds).
  */
 export function computeOverrideValues(spec: OverrideSpec, baseAtPeriodStart: CapacityValues): CapacityValues {
   const beds = spec.mode === 'ABSOLUTE' ? spec.physicalBeds : baseAtPeriodStart.physicalBeds + spec.deltaBeds

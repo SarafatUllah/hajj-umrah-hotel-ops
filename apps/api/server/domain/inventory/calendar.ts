@@ -33,7 +33,7 @@ const covers = (day: number) => (interval: { from: number, to: number }) => inte
 function stateOnDay(capacity: PreparedCapacity, blocks: PreparedBlock[], claims: PreparedClaim[], day: number, options: CalendarOptions): SegmentState {
   const cap = capacityOnDay(capacity, day)
   if (!cap) {
-    return { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
+    return { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, doubleBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
   }
   const covering = blocks.filter(covers(day))
   const claimed = claims.filter(covers(day))
@@ -48,6 +48,7 @@ function stateOnDay(capacity: PreparedCapacity, blocks: PreparedBlock[], claims:
     status,
     sellable,
     physicalBeds: cap.physicalBeds,
+    doubleBeds: cap.doubleBeds,
     sellableCapacity: cap.sellableCapacity,
     capacitySource: cap.source,
     periodId: cap.periodId,
@@ -57,7 +58,7 @@ function stateOnDay(capacity: PreparedCapacity, blocks: PreparedBlock[], claims:
 }
 
 const sameState = (a: SegmentState, b: SegmentState) =>
-  a.status === b.status && a.sellable === b.sellable && a.physicalBeds === b.physicalBeds && a.sellableCapacity === b.sellableCapacity
+  a.status === b.status && a.sellable === b.sellable && a.physicalBeds === b.physicalBeds && a.doubleBeds === b.doubleBeds && a.sellableCapacity === b.sellableCapacity
   && a.capacitySource === b.capacitySource && a.periodId === b.periodId && a.blockIds.join() === b.blockIds.join() && a.bookingIds.join() === b.bookingIds.join()
 
 /** A run-length segment whose boundaries are epoch days. */

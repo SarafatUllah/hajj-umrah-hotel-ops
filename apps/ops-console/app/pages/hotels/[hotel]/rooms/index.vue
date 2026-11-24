@@ -137,7 +137,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
             <td class="px-4 py-2 font-semibold tabular"><NuxtLink :to="roomLink(room)" class="hover:underline" dir="ltr">{{ room.roomNumber }}</NuxtLink></td>
             <td class="whitespace-nowrap px-4 py-2"><bdi>{{ room.floor.label }}</bdi></td>
             <td class="whitespace-nowrap px-4 py-2"><bdi>{{ room.roomType.name }}</bdi></td>
-            <td class="whitespace-nowrap px-4 py-2 text-end tabular">{{ room.effective?.physicalBeds ?? '—' }}<span v-if="room.effective?.doubleBeds" class="text-small text-(--fg-muted)"> · {{ t('beds.doubles', { count: room.effective.doubleBeds }) }}</span></td>
+            <td class="whitespace-nowrap px-4 py-2 text-end tabular">{{ room.effective?.physicalBeds ?? '—' }}<span v-if="room.effective?.doubleBeds" class="text-small text-(--fg-muted)"> · {{ t('beds.doubles', { count: room.effective.doubleBeds }, room.effective.doubleBeds) }}</span></td>
             <td class="px-4 py-2 text-end tabular">
               {{ room.effective?.sellableCapacity ?? '—' }}
               <UBadge v-if="room.effective?.period" color="secondary" variant="soft" size="sm" class="ms-1"><bdi>{{ room.effective.period.name }}</bdi></UBadge>

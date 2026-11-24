@@ -51,7 +51,7 @@ const canBlockHere = computed(() => props.canBlock && !!props.night && props.nig
           </ul>
         </section>
         <div v-if="segment.sellableCapacity !== null" class="flex flex-col gap-1">
-          <CapacityValue :haji="segment.sellableCapacity" :beds="segment.physicalBeds" class="text-section" />
+          <CapacityValue :haji="segment.sellableCapacity" :beds="segment.physicalBeds" :doubles="segment.doubleBeds" class="text-section" />
           <span class="text-small" :class="season ? 'text-(--season)' : 'text-(--fg-muted)'">{{ season ? t('rooms.seasonSource', { season: season.name }) : t('rooms.normalSource') }}</span>
         </div>
         <CapacityTimeline :hotel-id="hotel.id" :room-id="room.roomId" :today="hotel.today" />

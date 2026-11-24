@@ -877,4 +877,20 @@ describe('single and double beds', () => {
       ['2027-05-20', 2, 2, 4],
     ])
   })
+
+  it('a reactivated room keeps its last double beds (at most its beds) unless it names them', async () => {
+    const { scope } = await makeOrg(db)
+    const { hotel, floor, roomType } = await twinType(scope)
+    const ctx = fullCtx(scope, hotel.id)
+    const kept = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '101', inServiceFrom: TODAY, features: [] })
+    const named = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '102', inServiceFrom: TODAY, features: [] })
+    for (const room of [kept, named]) await retireRoom(ctx, hotel.id, room.id, { effectiveFrom: '2027-05-10' })
+
+    await reactivateRoom(ctx, hotel.id, kept.id, { effectiveFrom: '2027-06-01', physicalBeds: 3, sellableCapacity: 4 })
+    expect((await getRoom(ctx, hotel.id, kept.id)).baseVersions.at(-1)).toMatchObject({ validFrom: '2027-06-01', physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 })
+    await reactivateRoom(ctx, hotel.id, named.id, { effectiveFrom: '2027-06-01', physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 })
+    expect((await getRoom(ctx, hotel.id, named.id)).baseVersions.at(-1)).toMatchObject({ physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 })
+    await retireRoom(ctx, hotel.id, kept.id, { effectiveFrom: '2027-06-10' })
+    await expect(reactivateRoom(ctx, hotel.id, kept.id, { effectiveFrom: '2027-07-01', physicalBeds: 1, doubleBeds: 2, sellableCapacity: 2 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+  })
 })
