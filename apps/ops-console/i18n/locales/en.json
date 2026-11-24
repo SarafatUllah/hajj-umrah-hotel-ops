@@ -538,7 +538,7 @@
     "until": "Until {date}",
     "fewer": "{count} Haji fewer than before",
     "more": "{count} Haji more than before",
-    "showing": "Showing {from} – {to}"
+    "showing": "Showing {range}"
   },
   "blocks": {
     "title": "Block rooms",

@@ -36,6 +36,20 @@ export function roomNumberPreview(numbering: RoomNumbering): RoomNumberPreview {
   return { numbers: [...seen], invalid, duplicates: [...duplicates], requested }
 }
 
+/** The capacity timeline shows twelve whole months at a time, from the month before today's. */
+export const TIMELINE_MONTHS = 12
+const TIMELINE_LEAD_MONTHS = 1
+
+/**
+ * The capacity timeline's view (§29): twelve whole months, `step` views after the first (negative: before it), so
+ * Earlier and Later move a whole view and two views never overlap. The first starts the month before today's.
+ */
+export function timelineWindow(today: string, step: number): { from: string, to: string } {
+  const month = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 - TIMELINE_LEAD_MONTHS + step * TIMELINE_MONTHS
+  const firstOf = (index: number) => `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}-01`
+  return { from: firstOf(month), to: addDays(firstOf(month + TIMELINE_MONTHS), -1) }
+}
+
 /** One part of a room's capacity timeline: its normal capacity, a season's, or nights out of inventory. */
 export interface TimelinePart {
   kind: 'NORMAL' | 'SEASON' | 'GAP'

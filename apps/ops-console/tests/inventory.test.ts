@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
-import { roomNumberPreview, signed, timelineOf } from '../app/utils/inventory'
+import { roomNumberPreview, signed, timelineOf, timelineWindow } from '../app/utils/inventory'
 
 describe('the bulk rooms preview (§27)', () => {
   it('a range gives its numbers as the API will store them', () => {
@@ -71,6 +71,18 @@ describe('the capacity timeline (§29)', () => {
     // "Later": the window starts in March 2027; the capacity still started on 23 Nov 2026.
     const later: CapacityTimelineResult = { ...now, range: { from: '2027-03-26', to: '2028-04-28' }, segments: [{ ...now.segments[1]!, from: '2027-03-26', to: '2028-04-28' }], extent: { firstFrom: '2026-11-23', lastTo: null } }
     expect(timelineOf(later).map(p => [p.startsOn, p.endsOn])).toEqual([['2026-11-23', null]])
+  })
+})
+
+describe('the capacity timeline\'s view (§29)', () => {
+  it('is twelve whole months from the month before today\'s; Earlier and Later move a whole view, never overlapping', () => {
+    expect(timelineWindow('2026-11-24', 0)).toEqual({ from: '2026-10-01', to: '2027-09-30' })
+    expect(timelineWindow('2026-11-24', 1)).toEqual({ from: '2027-10-01', to: '2028-09-30' })
+    expect(timelineWindow('2026-11-24', -1)).toEqual({ from: '2025-10-01', to: '2026-09-30' })
+  })
+
+  it('crosses the year when today is in January', () => {
+    expect(timelineWindow('2027-01-15', 0)).toEqual({ from: '2026-12-01', to: '2027-11-30' })
   })
 })
 

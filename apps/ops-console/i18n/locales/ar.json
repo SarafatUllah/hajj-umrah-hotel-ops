@@ -538,7 +538,7 @@
     "until": "حتى {date}",
     "fewer": "أقل بـ {count} حاج من قبل",
     "more": "أكثر بـ {count} حاج من قبل",
-    "showing": "المعروض: {from} – {to}"
+    "showing": "المعروض: {range}"
   },
   "blocks": {
     "title": "احجب غرفًا",

@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
-import { addDays } from '@hajj/contracts/utils/dates'
-import { type TimelinePart, timelineOf } from '../../utils/inventory'
+import { type TimelinePart, timelineOf, timelineWindow } from '../../utils/inventory'
 
 /**
  * A room's capacity over time (§29): one ribbon — "Normal", then a season, then "Normal" again — each part with Haji
  * (large) and beds (small), the change at each boundary, a season returning automatically, nights out of inventory
  * hatched, today marked. It runs in reading order (right to left in Arabic). A list on small screens. The server
- * decides every capacity; the window moves by six months. Each part shows its real dates ("from 23 Nov 2026" when
- * it never ends), never the window's edges, and its change from the part before in words.
+ * decides every capacity. It shows twelve whole months; Earlier and Later move twelve, so views never overlap, and
+ * Today comes back. Each part shows its real dates ("from 23 Nov 2026" when it never ends), never the view's edges,
+ * and its change from the part before in words.
  */
 const props = defineProps<{ hotelId: string, roomId: string, today: string }>()
 const { t } = useI18n()
 const api = useApi()
 const format = useFormat()
-const BEFORE_TODAY = 60
-const WINDOW_NIGHTS = 400
-const STEP = 182
-const from = ref(addDays(props.today, -BEFORE_TODAY))
-const to = computed(() => addDays(from.value, WINDOW_NIGHTS - 1))
+const step = ref(0)
+const view = computed(() => timelineWindow(props.today, step.value))
+const from = computed(() => view.value.from)
+const to = computed(() => view.value.to)
 const timeline = useApiQuery(
   () => ['room-timeline', props.hotelId, props.roomId, from.value],
   () => api<CapacityTimelineResult>(`/hotels/${props.hotelId}/rooms/${props.roomId}/capacity-timeline`, { query: { from: from.value, to: to.value } }),
@@ -49,14 +48,15 @@ const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && part
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="timeline-heading" class="text-section">{{ t('timeline.title') }}</h2>
       <div class="flex gap-1">
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-chevron-left" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" @click="from = addDays(from, -STEP)">{{ t('timeline.earlier') }}</UButton>
-        <UButton size="sm" color="neutral" variant="outline" trailing-icon="i-lucide-chevron-right" :ui="{ trailingIcon: 'rtl:-scale-x-100' }" @click="from = addDays(from, STEP)">{{ t('timeline.later') }}</UButton>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-chevron-left" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" @click="step -= 1">{{ t('timeline.earlier') }}</UButton>
+        <UButton v-if="step !== 0" size="sm" color="neutral" variant="outline" @click="step = 0">{{ t('calendar.today') }}</UButton>
+        <UButton size="sm" color="neutral" variant="outline" trailing-icon="i-lucide-chevron-right" :ui="{ trailingIcon: 'rtl:-scale-x-100' }" @click="step += 1">{{ t('timeline.later') }}</UButton>
       </div>
     </div>
     <ErrorState v-if="timeline.error.value" :error="timeline.error.value" @retry="timeline.refetch()" />
     <USkeleton v-else-if="timeline.isPending.value" class="h-24" />
     <template v-else>
-      <p class="text-small text-(--fg-muted)">{{ t('timeline.showing', { from: format.date(from), to: format.date(to) }) }}</p>
+      <p class="text-small text-(--fg-muted)">{{ t('timeline.showing', { range: format.dateRange(from, to) }) }}</p>
       <ol class="hidden overflow-x-auto md:flex" :aria-label="t('timeline.title')">
         <li
           v-for="(part, index) in parts"
