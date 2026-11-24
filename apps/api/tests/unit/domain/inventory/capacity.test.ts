@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capacitySegments, effectiveCapacityAt, findOverlaps, minSellableOverStay, segmentsExtent, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
+import { assertBedLayout, capacitySegments, effectiveCapacityAt, findOverlaps, keptDoubleBeds, minSellableOverStay, segmentsExtent, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
 import { baseHotelAverage, combineAverages, dateEffectiveHotelAverage, formatRatio, makeAverage, rangeEffectiveAverage, type RoomCapacityInput } from '../../../../server/domain/inventory/averages'
 import { makeRange } from '@hajj/contracts/utils/dates'
 
@@ -58,6 +58,30 @@ describe('versioned base configuration', () => {
     expect(capacitySegments(gappy, [], makeRange('2027-05-01', '2027-05-31'))).toEqual([
       { from: '2027-05-10', to: '2027-05-20', physicalBeds: 3, sellableCapacity: 3, source: 'BASE', periodId: null },
     ])
+  })
+})
+
+describe('single and double beds', () => {
+  it('a change of bed layout alone is a change of capacity (its own segment)', () => {
+    const versions: BaseVersion[] = [
+      { validFrom: '2027-01-01', validTo: '2027-01-31', physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 },
+      { validFrom: '2027-02-01', validTo: null, physicalBeds: 2, doubleBeds: 1, sellableCapacity: 2 },
+    ]
+    expect(capacitySegments(versions, [], makeRange('2027-01-15', '2027-02-15')).map(s => [s.from, s.to, s.physicalBeds, s.doubleBeds])).toEqual([
+      ['2027-01-15', '2027-01-31', 2, 0],
+      ['2027-02-01', '2027-02-15', 2, 1],
+    ])
+  })
+  it('a season\'s layout wins over the normal one on its nights', () => {
+    const o: CapacityOverride = { periodId: 'hajj', validFrom: '2027-05-01', validTo: '2027-07-31', physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 }
+    expect(effectiveCapacityAt([{ validFrom: '2025-01-01', validTo: null, physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 }], [o], '2027-06-01')).toMatchObject({ physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 })
+  })
+  it('double beds count among the beds', () => {
+    expect(() => assertBedLayout(2, 2)).not.toThrow()
+    expect(() => assertBedLayout(2, 3)).toThrow(/at most as many as the beds/)
+    expect(() => assertBedLayout(2, -1)).toThrow()
+    expect(keptDoubleBeds(2, 1)).toBe(1)
+    expect(keptDoubleBeds(1, 4)).toBe(1)
   })
 })
 

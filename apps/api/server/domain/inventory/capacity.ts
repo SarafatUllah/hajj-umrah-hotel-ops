@@ -1,11 +1,27 @@
 import { type IsoDate, type NightRange, containsDate, fromEpochDay, rangeLength, toEpochDay } from '@hajj/contracts/utils/dates'
 import type { CapacitySource, CapacitySegment } from '@hajj/contracts/types/inventory'
+import { InventoryRuleError } from './rules'
 
 export type { CapacitySource, CapacitySegment }
 
-export interface BaseVersion { validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, sellableCapacity: number }
-export interface CapacityOverride { periodId: string, validFrom: IsoDate, validTo: IsoDate, physicalBeds: number, sellableCapacity: number }
-export interface EffectiveCapacity { physicalBeds: number, sellableCapacity: number, source: CapacitySource, periodId: string | null }
+export interface BaseVersion { validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, doubleBeds: number, sellableCapacity: number }
+export interface CapacityOverride { periodId: string, validFrom: IsoDate, validTo: IsoDate, physicalBeds: number, doubleBeds: number, sellableCapacity: number }
+export interface EffectiveCapacity { physicalBeds: number, doubleBeds: number, sellableCapacity: number, source: CapacitySource, periodId: string | null }
+
+/**
+ * A room's beds are single or double (a double sleeps two): `doubleBeds` counts among `physicalBeds`, so it is never
+ * negative and never more than the beds. 422 `DOUBLE_BEDS_EXCEED_BEDS` otherwise (the database checks it too).
+ */
+export function assertBedLayout(physicalBeds: number, doubleBeds: number): void {
+  if (!Number.isInteger(doubleBeds) || doubleBeds < 0 || doubleBeds > physicalBeds) {
+    throw new InventoryRuleError('DOUBLE_BEDS_EXCEED_BEDS', 'Double beds are counted among the beds: at most as many as the beds', 'validation')
+  }
+}
+
+/** The double beds a room keeps when its bed count changes and none are given: as many as before, at most its beds. */
+export function keptDoubleBeds(before: number, physicalBeds: number): number {
+  return Math.min(before, physicalBeds)
+}
 
 function baseCovers(v: BaseVersion, date: IsoDate): boolean {
   const e = toEpochDay(date)
@@ -21,9 +37,9 @@ export function overrideAt(overrides: CapacityOverride[], date: IsoDate): Capaci
 }
 
 /** Base configuration only (ignores seasonal overrides). null = room is not in inventory that night. */
-export function baseCapacityAt(versions: BaseVersion[], date: IsoDate): { physicalBeds: number, sellableCapacity: number } | null {
+export function baseCapacityAt(versions: BaseVersion[], date: IsoDate): { physicalBeds: number, doubleBeds: number, sellableCapacity: number } | null {
   const b = baseAt(versions, date)
-  return b ? { physicalBeds: b.physicalBeds, sellableCapacity: b.sellableCapacity } : null
+  return b ? { physicalBeds: b.physicalBeds, doubleBeds: b.doubleBeds, sellableCapacity: b.sellableCapacity } : null
 }
 
 /**
@@ -35,8 +51,8 @@ export function effectiveCapacityAt(versions: BaseVersion[], overrides: Capacity
   const base = baseAt(versions, date)
   if (!base) return null
   const o = overrideAt(overrides, date)
-  if (o) return { physicalBeds: o.physicalBeds, sellableCapacity: o.sellableCapacity, source: 'PERIOD_OVERRIDE', periodId: o.periodId }
-  return { physicalBeds: base.physicalBeds, sellableCapacity: base.sellableCapacity, source: 'BASE', periodId: null }
+  if (o) return { physicalBeds: o.physicalBeds, doubleBeds: o.doubleBeds, sellableCapacity: o.sellableCapacity, source: 'PERIOD_OVERRIDE', periodId: o.periodId }
+  return { physicalBeds: base.physicalBeds, doubleBeds: base.doubleBeds, sellableCapacity: base.sellableCapacity, source: 'BASE', periodId: null }
 }
 
 export interface Interval { from: IsoDate, to: IsoDate | null }
@@ -90,12 +106,12 @@ export function capacityOnDay(prepared: PreparedCapacity, day: number): Effectiv
   const base = prepared.versions.find(v => v.from <= day && (v.to === null || day <= v.to))?.version
   if (!base) return null
   const o = prepared.overrides.find(x => day >= x.from && day <= x.to)?.override
-  if (o) return { physicalBeds: o.physicalBeds, sellableCapacity: o.sellableCapacity, source: 'PERIOD_OVERRIDE', periodId: o.periodId }
-  return { physicalBeds: base.physicalBeds, sellableCapacity: base.sellableCapacity, source: 'BASE', periodId: null }
+  if (o) return { physicalBeds: o.physicalBeds, doubleBeds: o.doubleBeds, sellableCapacity: o.sellableCapacity, source: 'PERIOD_OVERRIDE', periodId: o.periodId }
+  return { physicalBeds: base.physicalBeds, doubleBeds: base.doubleBeds, sellableCapacity: base.sellableCapacity, source: 'BASE', periodId: null }
 }
 
 const sameCapacity = (a: EffectiveCapacity, b: EffectiveCapacity) =>
-  a.physicalBeds === b.physicalBeds && a.sellableCapacity === b.sellableCapacity && a.source === b.source && a.periodId === b.periodId
+  a.physicalBeds === b.physicalBeds && a.doubleBeds === b.doubleBeds && a.sellableCapacity === b.sellableCapacity && a.source === b.source && a.periodId === b.periodId
 
 /** Run-length-encoded effective capacity over `range`; nights where the room is not in inventory produce no segment. */
 export function capacitySegments(versions: BaseVersion[], overrides: CapacityOverride[], range: NightRange): CapacitySegment[] {

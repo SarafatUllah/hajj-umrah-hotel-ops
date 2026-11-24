@@ -18,7 +18,7 @@ const { t } = useI18n()
 const api = useApi()
 const format = useFormat()
 const errorMessage = useErrorMessage()
-const form = ref({ effectiveFrom: '', physicalBeds: 4, sellableCapacity: 4, reason: '' })
+const form = ref({ effectiveFrom: '', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, reason: '' })
 const understood = ref(false)
 /**
  * The first night it can take effect: today at the earliest — retiring after the night the current capacity started,
@@ -36,7 +36,7 @@ watch(() => props.mode, (mode) => {
   run.reset()
   understood.value = false
   const last = props.room.baseVersions.at(-1)
-  form.value = { effectiveFrom: earliest.value, physicalBeds: last?.physicalBeds ?? 4, sellableCapacity: last?.sellableCapacity ?? 4, reason: '' }
+  form.value = { effectiveFrom: earliest.value, physicalBeds: last?.physicalBeds ?? 4, doubleBeds: last?.doubleBeds ?? 0, sellableCapacity: last?.sellableCapacity ?? 4, reason: '' }
 })
 const base = computed(() => `/hotels/${encodeURIComponent(props.hotel.code)}`)
 /** What would stop the retirement on these nights: seasons and blocks that still reach them. */
@@ -50,7 +50,7 @@ const blockers = computed(() => (props.mode !== 'retire' || !form.value.effectiv
     ]))
 const request = (state: typeof form.value) => (props.mode === 'retire'
   ? { effectiveFrom: state.effectiveFrom, reason: state.reason.trim() || undefined }
-  : { effectiveFrom: state.effectiveFrom, physicalBeds: state.physicalBeds, sellableCapacity: state.sellableCapacity, reason: state.reason.trim() || undefined })
+  : { effectiveFrom: state.effectiveFrom, physicalBeds: state.physicalBeds, doubleBeds: state.doubleBeds, sellableCapacity: state.sellableCapacity, reason: state.reason.trim() || undefined })
 const problems = computed(() => validateWith(props.mode === 'retire' ? retireRoomSchema : reactivateRoomSchema, key => t(key), request)(form.value))
 const run = useMutation({
   mutationFn: () => api<RoomDetail>(`/hotels/${props.hotel.id}/rooms/${props.room.id}/${props.mode}`, { method: 'POST', body: request(form.value) }),
@@ -73,10 +73,7 @@ const canConfirm = computed(() => !problems.value.length && (props.mode === 'rea
         <UFormField :label="mode === 'retire' ? t('rooms.retireFrom') : t('rooms.returnFrom')" name="effectiveFrom" required>
           <UInput v-model="form.effectiveFrom" type="date" :min="earliest" dir="ltr" class="w-44" />
         </UFormField>
-        <div v-if="mode === 'reactivate'" class="grid grid-cols-2 gap-4">
-          <UFormField :label="t('capacity.bedsLabel')" name="physicalBeds" required><UInputNumber v-model="form.physicalBeds" :min="1" :max="30" class="w-full" /></UFormField>
-          <UFormField :label="t('capacity.hajiLabel')" name="sellableCapacity" required><UInputNumber v-model="form.sellableCapacity" :min="0" :max="30" class="w-full" /></UFormField>
-        </div>
+        <BedsFields v-if="mode === 'reactivate'" v-model:beds="form.physicalBeds" v-model:doubles="form.doubleBeds" v-model:haji="form.sellableCapacity" />
         <UFormField :label="t('capacity.reason')" name="reason" :hint="t('common.optional')"><UTextarea v-model="form.reason" :rows="2" :maxlength="500" class="w-full" /></UFormField>
         <template v-if="mode === 'retire'">
           <div v-if="blockers.length" class="flex flex-col gap-1 rounded-md bg-(--warning-soft) p-3 text-small" role="alert">

@@ -152,7 +152,7 @@ function applyShown(): void {
                 <UCheckbox :model-value="selected.has(room.id)" :aria-label="t('rooms.selectRoom', { room: room.roomNumber })" @update:model-value="value => toggle(room.id, !!value)" />
                 <span class="w-16 font-semibold tabular" dir="ltr">{{ room.roomNumber }}</span>
                 <span class="flex-1 text-small"><bdi>{{ room.roomType.name }}</bdi> · <bdi>{{ room.floor.label }}</bdi></span>
-                <CapacityValue :haji="room.effective?.sellableCapacity" :beds="room.effective?.physicalBeds" class="text-small" />
+                <CapacityValue :haji="room.effective?.sellableCapacity" :beds="room.effective?.physicalBeds" :doubles="room.effective?.doubleBeds" class="text-small" />
               </li>
             </ul>
             <p class="text-small" role="status">{{ t('rooms.selected', { count: selected.size }, selected.size) }}</p>

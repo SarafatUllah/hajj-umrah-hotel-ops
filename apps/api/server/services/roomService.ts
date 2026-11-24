@@ -13,7 +13,7 @@ import { addDays, type IsoDate, todayInTimezone } from '@hajj/contracts/utils/da
 import { normalizeRoomNumber, roomNumbersOfRange } from '@hajj/contracts/utils/roomNumber'
 import { type BaseVersionRow, planBaseChange, planReactivate, planRetire } from '../domain/inventory/baseVersions'
 import type { BlockInput } from '../domain/inventory/calendar'
-import type { CapacityOverride } from '../domain/inventory/capacity'
+import { assertBedLayout, type CapacityOverride, keptDoubleBeds } from '../domain/inventory/capacity'
 import { InventoryRuleError } from '../domain/inventory/rules'
 import { translateDbError } from '../errors/dbErrors'
 import { ConflictError, NotFoundError, ValidationError } from '../errors/domainError'
@@ -38,8 +38,29 @@ function rethrowAsDomainError(error: unknown): never {
   throw error
 }
 
+/**
+ * A new room's beds: its own when sent, else its type's. Its double beds: as sent, else its type's when it takes the
+ * type's beds, else none (own beds are single unless said otherwise). 422 `DOUBLE_BEDS_EXCEED_BEDS` past the beds.
+ */
+function bedsOf(input: { physicalBeds?: number, doubleBeds?: number }, roomType: RoomTypeRow): { physicalBeds: number, doubleBeds: number } {
+  const physicalBeds = input.physicalBeds ?? roomType.defaultPhysicalBeds
+  const doubleBeds = input.doubleBeds ?? (input.physicalBeds === undefined ? roomType.defaultDoubleBeds : 0)
+  try {
+    assertBedLayout(physicalBeds, doubleBeds)
+  }
+  catch (error) {
+    rethrowAsDomainError(error)
+  }
+  return { physicalBeds, doubleBeds }
+}
+
+/** The double beds of a room's latest normal capacity (what a change or a reactivation keeps when none are sent). */
+function lastDoubleBeds(versionRows: readonly RoomBaseConfigRow[]): number {
+  return [...versionRows].sort((a, b) => a.validFrom.localeCompare(b.validFrom)).at(-1)?.doubleBeds ?? 0
+}
+
 function toBaseVersionRow(row: RoomBaseConfigRow): BaseVersionRow {
-  return { id: row.id, validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, sellableCapacity: row.sellableCapacity }
+  return { id: row.id, validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, doubleBeds: row.doubleBeds, sellableCapacity: row.sellableCapacity }
 }
 
 function toPeriodRef(row: CapacityPeriodRow): PeriodRef {
@@ -225,9 +246,9 @@ export async function createRoom(ctx: AuthContext, hotelId: string, input: Creat
       throw translated ?? error
     }
 
-    const explicit = input.physicalBeds !== undefined || input.sellableCapacity !== undefined
+    const explicit = input.physicalBeds !== undefined || input.doubleBeds !== undefined || input.sellableCapacity !== undefined
     const origin: BaseConfigOrigin = explicit ? 'MANUAL' : 'ROOM_TYPE_DEFAULT'
-    const physicalBeds = input.physicalBeds ?? roomTypeRow.defaultPhysicalBeds
+    const { physicalBeds, doubleBeds } = bedsOf(input, roomTypeRow)
     const sellableCapacity = input.sellableCapacity ?? roomTypeRow.defaultSellableCapacity
 
     let baseVersion: RoomBaseConfigRow
@@ -237,6 +258,7 @@ export async function createRoom(ctx: AuthContext, hotelId: string, input: Creat
         validFrom: input.inServiceFrom,
         validTo: null,
         physicalBeds,
+        doubleBeds,
         sellableCapacity,
         origin,
         createdBy: ctx.identity.userId,
@@ -256,7 +278,7 @@ export async function createRoom(ctx: AuthContext, hotelId: string, input: Creat
       entityId: createdRoom.id,
       action: 'ROOM_CREATED',
       before: null,
-      after: { ...createdRoom, baseVersion: { validFrom: baseVersion.validFrom, physicalBeds: baseVersion.physicalBeds, sellableCapacity: baseVersion.sellableCapacity, origin: baseVersion.origin } },
+      after: { ...createdRoom, baseVersion: { validFrom: baseVersion.validFrom, physicalBeds: baseVersion.physicalBeds, doubleBeds: baseVersion.doubleBeds, sellableCapacity: baseVersion.sellableCapacity, origin: baseVersion.origin } },
     })
 
     const today = todayInTimezone(hotel.timezone, ctx.now())
@@ -375,7 +397,7 @@ export async function changeBaseConfig(ctx: AuthContext, hotelId: string, roomId
 
     let plan: ReturnType<typeof planBaseChange>
     try {
-      plan = planBaseChange(versionRows.map(toBaseVersionRow), input.effectiveFrom, today, { physicalBeds: input.physicalBeds, sellableCapacity: input.sellableCapacity })
+      plan = planBaseChange(versionRows.map(toBaseVersionRow), input.effectiveFrom, today, { physicalBeds: input.physicalBeds, doubleBeds: input.doubleBeds ?? keptDoubleBeds(lastDoubleBeds(versionRows), input.physicalBeds), sellableCapacity: input.sellableCapacity })
     }
     catch (error) {
       rethrowAsDomainError(error)
@@ -391,6 +413,7 @@ export async function changeBaseConfig(ctx: AuthContext, hotelId: string, roomId
         validFrom: plan.insert.validFrom,
         validTo: plan.insert.validTo,
         physicalBeds: plan.insert.physicalBeds,
+        doubleBeds: plan.insert.doubleBeds,
         sellableCapacity: plan.insert.sellableCapacity,
         origin: 'MANUAL',
         reason: input.reason ?? null,
@@ -410,8 +433,8 @@ export async function changeBaseConfig(ctx: AuthContext, hotelId: string, roomId
       entityType: 'room',
       entityId: current.id,
       action: 'ROOM_BASE_CHANGED',
-      before: { validTo: closedVersion.validTo, physicalBeds: closedVersion.physicalBeds, sellableCapacity: closedVersion.sellableCapacity },
-      after: { validFrom: inserted.validFrom, physicalBeds: inserted.physicalBeds, sellableCapacity: inserted.sellableCapacity },
+      before: { validTo: closedVersion.validTo, physicalBeds: closedVersion.physicalBeds, doubleBeds: closedVersion.doubleBeds, sellableCapacity: closedVersion.sellableCapacity },
+      after: { validFrom: inserted.validFrom, physicalBeds: inserted.physicalBeds, doubleBeds: inserted.doubleBeds, sellableCapacity: inserted.sellableCapacity },
       reason: input.reason,
     })
 
@@ -507,7 +530,7 @@ export async function reactivateRoom(ctx: AuthContext, hotelId: string, roomId: 
 
     let plan: ReturnType<typeof planReactivate>
     try {
-      plan = planReactivate(versionRows.map(toBaseVersionRow), input.effectiveFrom, today, { physicalBeds: input.physicalBeds, sellableCapacity: input.sellableCapacity })
+      plan = planReactivate(versionRows.map(toBaseVersionRow), input.effectiveFrom, today, { physicalBeds: input.physicalBeds, doubleBeds: input.doubleBeds ?? keptDoubleBeds(lastDoubleBeds(versionRows), input.physicalBeds), sellableCapacity: input.sellableCapacity })
     }
     catch (error) {
       rethrowAsDomainError(error)
@@ -520,6 +543,7 @@ export async function reactivateRoom(ctx: AuthContext, hotelId: string, roomId: 
         validFrom: plan.insert.validFrom,
         validTo: plan.insert.validTo,
         physicalBeds: plan.insert.physicalBeds,
+        doubleBeds: plan.insert.doubleBeds,
         sellableCapacity: plan.insert.sellableCapacity,
         origin: 'MANUAL',
         reason: input.reason ?? null,
@@ -537,7 +561,7 @@ export async function reactivateRoom(ctx: AuthContext, hotelId: string, roomId: 
       entityId: current.id,
       action: 'ROOM_REACTIVATED',
       before: null,
-      after: { validFrom: inserted.validFrom, physicalBeds: inserted.physicalBeds, sellableCapacity: inserted.sellableCapacity },
+      after: { validFrom: inserted.validFrom, physicalBeds: inserted.physicalBeds, doubleBeds: inserted.doubleBeds, sellableCapacity: inserted.sellableCapacity },
       reason: input.reason,
     })
 
@@ -593,9 +617,9 @@ export async function bulkCreateRooms(ctx: AuthContext, hotelId: string, input: 
       throw new ConflictError('ROOM_NUMBER_CONFLICT', 'One or more room numbers already exist in this hotel', { conflicts: existing.map(r => r.roomNumber) })
     }
 
-    const explicit = input.physicalBeds !== undefined || input.sellableCapacity !== undefined
+    const explicit = input.physicalBeds !== undefined || input.doubleBeds !== undefined || input.sellableCapacity !== undefined
     const origin: BaseConfigOrigin = explicit ? 'MANUAL' : 'BULK'
-    const physicalBeds = input.physicalBeds ?? roomTypeRow.defaultPhysicalBeds
+    const { physicalBeds, doubleBeds } = bedsOf(input, roomTypeRow)
     const sellableCapacity = input.sellableCapacity ?? roomTypeRow.defaultSellableCapacity
 
     let createdRooms: RoomRow[]
@@ -620,6 +644,7 @@ export async function bulkCreateRooms(ctx: AuthContext, hotelId: string, input: 
         validFrom: input.inServiceFrom,
         validTo: null,
         physicalBeds,
+        doubleBeds,
         sellableCapacity,
         origin,
         createdBy: ctx.identity.userId,

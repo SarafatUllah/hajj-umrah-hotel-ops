@@ -130,6 +130,7 @@ interface OverrideRow {
   validFrom: IsoDate
   validTo: IsoDate
   physicalBeds: number
+  doubleBeds: number
   sellableCapacity: number
   periodName?: string
   periodKind?: string
@@ -201,20 +202,20 @@ export class InventoryReadRepository {
             .where(this.q.cond(room, onlyRooms(room.id)))
             .orderBy(sql`length(${room.roomNumber})`, asc(room.roomNumber), asc(room.id)),
       this.db
-        .select({ roomId: roomBaseConfig.roomId, validFrom: roomBaseConfig.validFrom, validTo: roomBaseConfig.validTo, physicalBeds: roomBaseConfig.physicalBeds, sellableCapacity: roomBaseConfig.sellableCapacity })
+        .select({ roomId: roomBaseConfig.roomId, validFrom: roomBaseConfig.validFrom, validTo: roomBaseConfig.validTo, physicalBeds: roomBaseConfig.physicalBeds, doubleBeds: roomBaseConfig.doubleBeds, sellableCapacity: roomBaseConfig.sellableCapacity })
         .from(roomBaseConfig)
         .where(this.q.cond(roomBaseConfig, onlyRooms(roomBaseConfig.roomId), anyWindow(windows, baseOverlaps)))
         .orderBy(asc(roomBaseConfig.roomId), asc(roomBaseConfig.validFrom)),
       opts.withRefs
         ? this.db
-            .select({ roomId: roomCapacityOverride.roomId, periodId: roomCapacityOverride.periodId, validFrom: roomCapacityOverride.validFrom, validTo: roomCapacityOverride.validTo, physicalBeds: roomCapacityOverride.physicalBeds, sellableCapacity: roomCapacityOverride.sellableCapacity, periodName: capacityPeriod.name, periodKind: capacityPeriod.kind, periodStart: capacityPeriod.startDate, periodEnd: capacityPeriod.endDate })
+            .select({ roomId: roomCapacityOverride.roomId, periodId: roomCapacityOverride.periodId, validFrom: roomCapacityOverride.validFrom, validTo: roomCapacityOverride.validTo, physicalBeds: roomCapacityOverride.physicalBeds, doubleBeds: roomCapacityOverride.doubleBeds, sellableCapacity: roomCapacityOverride.sellableCapacity, periodName: capacityPeriod.name, periodKind: capacityPeriod.kind, periodStart: capacityPeriod.startDate, periodEnd: capacityPeriod.endDate })
             .from(roomCapacityOverride)
             // The joined table is scoped by its OWN organization_id AND hotel_id too (never only through the FK).
             .innerJoin(capacityPeriod, this.q.cond(capacityPeriod, eq(capacityPeriod.id, roomCapacityOverride.periodId)))
             .where(overrideWhere)
             .orderBy(...overrideOrder)
         : this.db
-            .select({ roomId: roomCapacityOverride.roomId, periodId: roomCapacityOverride.periodId, validFrom: roomCapacityOverride.validFrom, validTo: roomCapacityOverride.validTo, physicalBeds: roomCapacityOverride.physicalBeds, sellableCapacity: roomCapacityOverride.sellableCapacity })
+            .select({ roomId: roomCapacityOverride.roomId, periodId: roomCapacityOverride.periodId, validFrom: roomCapacityOverride.validFrom, validTo: roomCapacityOverride.validTo, physicalBeds: roomCapacityOverride.physicalBeds, doubleBeds: roomCapacityOverride.doubleBeds, sellableCapacity: roomCapacityOverride.sellableCapacity })
             .from(roomCapacityOverride)
             .where(overrideWhere)
             .orderBy(...overrideOrder),
@@ -239,11 +240,11 @@ export class InventoryReadRepository {
     }
     // The four statements are not one snapshot: a row whose room is absent from the room query (a
     // concurrent write between statements) is dropped rather than creating a room out of nowhere.
-    for (const v of versionRows) byRoom.get(v.roomId)?.versions.push({ validFrom: v.validFrom, validTo: v.validTo, physicalBeds: v.physicalBeds, sellableCapacity: v.sellableCapacity })
+    for (const v of versionRows) byRoom.get(v.roomId)?.versions.push({ validFrom: v.validFrom, validTo: v.validTo, physicalBeds: v.physicalBeds, doubleBeds: v.doubleBeds, sellableCapacity: v.sellableCapacity })
     for (const o of overrideRows as OverrideRow[]) {
       const target = byRoom.get(o.roomId)
       if (!target) continue
-      target.overrides.push({ periodId: o.periodId, validFrom: o.validFrom, validTo: o.validTo, physicalBeds: o.physicalBeds, sellableCapacity: o.sellableCapacity })
+      target.overrides.push({ periodId: o.periodId, validFrom: o.validFrom, validTo: o.validTo, physicalBeds: o.physicalBeds, doubleBeds: o.doubleBeds, sellableCapacity: o.sellableCapacity })
       if (o.periodName !== undefined) refs.periods.set(o.periodId, { name: o.periodName, kind: o.periodKind as CapacityPeriodKind, startDate: o.periodStart!, endDate: o.periodEnd! })
     }
     for (const b of blockRows as BlockRow[]) {

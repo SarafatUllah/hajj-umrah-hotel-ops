@@ -340,14 +340,13 @@
     "codeTaken": "A room type with this code already exists.",
     "beds": "Default beds",
     "haji": "Default Haji capacity",
-    "hajiHelp": "Can be higher than beds when extra beds are added.",
     "description": "Description",
     "sortOrder": "Sort order",
     "sortOrderHelp": "Lower numbers come first.",
     "ruleTitle": "Defaults apply to new rooms only.",
     "ruleUsage": "Rooms of this type already created: {count}. They keep their current capacity. To change one, open it and make a permanent capacity change from a date.",
     "ruleNoUsage": "Existing rooms keep their current capacity. To change an existing room, open it and make a permanent capacity change from a date.",
-    "newDefaults": "New {name} rooms will start with {beds} beds and {haji} Haji. Existing rooms are not changed.",
+    "newDefaults": "New {name} rooms will start with {beds} and {haji} Haji. Existing rooms are not changed.",
     "saveDefaults": "Save new defaults",
     "saved": "{name} saved.",
     "defaultsSaved": "{name} defaults updated. Existing rooms were not changed.",
@@ -420,7 +419,7 @@
     "from": "Effective from",
     "fromHelp": "Today or later. Past nights can't be changed.",
     "reason": "Reason",
-    "beforeAfter": "From {date}: {beds} beds, {haji} Haji becomes {newBeds} beds, {newHaji} Haji.",
+    "beforeAfter": "From {date}: {beds}, {haji} Haji becomes {newBeds}, {newHaji} Haji.",
     "save": "Save the change",
     "saved": "Capacity of room {room} changed."
   },
@@ -468,7 +467,7 @@
     "numberTaken": "This number exists at this hotel (retired rooms included).",
     "inServiceFrom": "In service from",
     "ownCapacity": "Set different numbers",
-    "typeDefaults": "Otherwise the room type defaults: {beds} beds, {haji} Haji.",
+    "typeDefaults": "Otherwise the room type defaults: {beds}, {haji} Haji.",
     "features": "Features",
     "feature": {
       "ACCESSIBLE": "Accessible",
@@ -1131,5 +1130,14 @@
       "deleteText": "New bookings get no extra bed in this room type; beds already booked stay.",
       "exists": "This room type already has an extra-bed policy: edit that one. Nothing was saved."
     }
+  },
+  "beds": {
+    "single": "Single beds",
+    "double": "Double beds",
+    "singles": "{count} single",
+    "doubles": "{count} double",
+    "separator": ", ",
+    "withLayout": "{beds} ({layout})",
+    "hajiFilled": "Filled in from the beds: 1 per single bed, 2 per double. Change it for extra beds or a lower limit."
   }
 }

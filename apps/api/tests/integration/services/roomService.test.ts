@@ -78,7 +78,7 @@ describe('createRoom — type-default snapshot vs explicit override, and audit',
     const created = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '401', inServiceFrom: TODAY, features: [] })
 
     expect(created.roomNumber).toBe('401')
-    expect(created.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 })
+    expect(created.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
     expect(created.baseVersions).toHaveLength(1)
     expect(created.baseVersions[0]).toMatchObject({ validFrom: TODAY, validTo: null, physicalBeds: 4, sellableCapacity: 4, origin: 'ROOM_TYPE_DEFAULT' })
 
@@ -364,15 +364,15 @@ describe('room-type default snapshot (D1): editing defaults later never touches 
     const orgCtx = makeCtx(scope, { permissions: ['room.manage'], allHotels: true, now: CLOCK })
 
     const roomA = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '801', inServiceFrom: TODAY, features: [] })
-    expect(roomA.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 })
+    expect(roomA.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
 
     await updateRoomType(orgCtx, roomType.id, { defaultPhysicalBeds: 5, defaultSellableCapacity: 5 })
 
     const roomAAfter = await getRoom(ctx, hotel.id, roomA.id)
-    expect(roomAAfter.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 }) // untouched
+    expect(roomAAfter.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }) // untouched
 
     const roomB = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '802', inServiceFrom: TODAY, features: [] })
-    expect(roomB.base).toEqual({ physicalBeds: 5, sellableCapacity: 5 })
+    expect(roomB.base).toEqual({ physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5 })
   })
 })
 
@@ -390,7 +390,7 @@ describe('changeBaseConfig — permission, history immutability, and validation'
     expect(changed.baseVersions[1]).toMatchObject({ validFrom: '2027-06-01', validTo: null, physicalBeds: 6, sellableCapacity: 6, origin: 'MANUAL' })
 
     // Effective capacity before/after the change:
-    expect((await getRoom(ctx, hotel.id, created.id)).effective).toEqual({ physicalBeds: 4, sellableCapacity: 4, source: 'BASE', period: null })
+    expect((await getRoom(ctx, hotel.id, created.id)).effective).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', period: null })
 
     const auditRows = await db.select().from(auditLog).where(eq(auditLog.action, 'ROOM_BASE_CHANGED'))
     expect(auditRows).toHaveLength(1)
@@ -711,7 +711,7 @@ describe('room list — query mechanics', () => {
     await changeBaseConfig(ctx, hotel.id, created.id, { effectiveFrom: '2027-06-01', physicalBeds: 9, sellableCapacity: 9 })
 
     const past = await listRooms(ctx, hotel.id, { asOf: '2027-02-01', page: 1, pageSize: 20 })
-    expect(past.items.find(i => i.id === created.id)?.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 })
+    expect(past.items.find(i => i.id === created.id)?.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
   })
 
   it('a 50-room page runs a FIXED number of statements, independent of page size (N+1-free)', async () => {
@@ -815,7 +815,7 @@ describe('updateRoom — no-op and strict schema mass-assignment protection', ()
     expect(updated.floor.id).toBe(otherFloor.id)
     expect(updated.roomType.id).toBe(otherType.id)
     expect(updated.features).toEqual(['ACCESSIBLE'])
-    expect(updated.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 }) // capacity UNCHANGED despite the room-type swap
+    expect(updated.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }) // capacity UNCHANGED despite the room-type swap
 
     const auditRows = await db.select().from(auditLog).where(eq(auditLog.action, 'ROOM_UPDATED'))
     expect(auditRows).toHaveLength(1)
@@ -831,6 +831,50 @@ describe('updateRoom — no-op and strict schema mass-assignment protection', ()
     // with them present, which is the structural proof; the runtime HTTP 422 is proven in rooms.http.test.ts.
     await updateRoom(ctx, hotel.id, created.id, { notes: 'still 4/4' })
     const after = await getRoom(ctx, hotel.id, created.id)
-    expect(after.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 })
+    expect(after.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
+  })
+})
+
+describe('single and double beds', () => {
+  async function twinType(scope: OrganizationScope) {
+    const hotel = await makeHotel(db, scope, { timezone: 'UTC' })
+    const floor = await makeFloor(db, trustedHotelScope(scope, hotel.id))
+    // 1 double + 1 single: 2 beds that sleep 3.
+    const roomType = await makeRoomType(db, scope, { defaultPhysicalBeds: 2, defaultDoubleBeds: 1, defaultSellableCapacity: 3 })
+    return { hotel, floor, roomType }
+  }
+
+  it('a room takes its type\'s double beds with its beds; its own beds are single unless said; more doubles than beds is refused', async () => {
+    const { scope } = await makeOrg(db)
+    const { hotel, floor, roomType } = await twinType(scope)
+    const ctx = fullCtx(scope, hotel.id)
+    const base = { floorId: floor.id, roomTypeId: roomType.id, inServiceFrom: TODAY, features: [] }
+
+    expect((await createRoom(ctx, hotel.id, { ...base, roomNumber: '101' })).base).toEqual({ physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3 })
+    expect((await createRoom(ctx, hotel.id, { ...base, roomNumber: '102', physicalBeds: 3, sellableCapacity: 3 })).base).toEqual({ physicalBeds: 3, doubleBeds: 0, sellableCapacity: 3 })
+    expect((await createRoom(ctx, hotel.id, { ...base, roomNumber: '103', physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 })).base).toEqual({ physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 })
+    await expect(createRoom(ctx, hotel.id, { ...base, roomNumber: '104', physicalBeds: 1, doubleBeds: 2, sellableCapacity: 2 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS', httpStatus: 422 })
+
+    const bulk = await bulkCreateRooms(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, inServiceFrom: TODAY, numbers: ['201', '202'] })
+    expect(bulk.map(r => r.base)).toEqual([{ physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3 }, { physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3 }])
+    await expect(bulkCreateRooms(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, inServiceFrom: TODAY, numbers: ['301'], physicalBeds: 1, doubleBeds: 3, sellableCapacity: 2 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+  })
+
+  it('a capacity change keeps the room\'s double beds (at most its new beds) unless it names them; each version keeps its layout', async () => {
+    const { scope } = await makeOrg(db)
+    const { hotel, floor, roomType } = await twinType(scope)
+    const ctx = fullCtx(scope, hotel.id)
+    const room = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '101', inServiceFrom: TODAY, features: [] })
+
+    await changeBaseConfig(ctx, hotel.id, room.id, { effectiveFrom: '2027-05-10', physicalBeds: 3, sellableCapacity: 4 }) // an extra single bed
+    await changeBaseConfig(ctx, hotel.id, room.id, { effectiveFrom: '2027-05-20', physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 }) // two doubles
+    await expect(changeBaseConfig(ctx, hotel.id, room.id, { effectiveFrom: '2027-05-25', physicalBeds: 2, doubleBeds: 3, sellableCapacity: 4 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+
+    const detail = await getRoom(ctx, hotel.id, room.id)
+    expect(detail.baseVersions.map(v => [v.validFrom, v.physicalBeds, v.doubleBeds, v.sellableCapacity])).toEqual([
+      [TODAY, 2, 1, 3],
+      ['2027-05-10', 3, 1, 4],
+      ['2027-05-20', 2, 2, 4],
+    ])
   })
 })

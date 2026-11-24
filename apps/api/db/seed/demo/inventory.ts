@@ -125,7 +125,7 @@ function changeBase(versions: Version[], from: IsoDate, next: { physicalBeds: nu
   const current = openVersion(versions)
   if (toEpochDay(from) <= toEpochDay(current.validFrom)) throw new Error(`Demo generator: change at ${from} must follow the current version (${current.validFrom})`)
   current.validTo = addDays(from, -1)
-  versions.push({ validFrom: from, validTo: null, ...next })
+  versions.push({ validFrom: from, validTo: null, doubleBeds: Math.min(current.doubleBeds, next.physicalBeds), ...next })
 }
 
 function retire(versions: Version[], effectiveFrom: IsoDate): void {
@@ -137,7 +137,7 @@ function retire(versions: Version[], effectiveFrom: IsoDate): void {
 function reactivate(versions: Version[], from: IsoDate, reason: string): void {
   const last = versions.at(-1)
   if (!last || last.validTo === null) throw new Error('Demo generator: expected a retired room')
-  versions.push({ validFrom: from, validTo: null, physicalBeds: last.physicalBeds, sellableCapacity: last.sellableCapacity, reason, origin: 'SEED' })
+  versions.push({ validFrom: from, validTo: null, physicalBeds: last.physicalBeds, doubleBeds: last.doubleBeds, sellableCapacity: last.sellableCapacity, reason, origin: 'SEED' })
 }
 
 function baseAtStart(versions: readonly Version[], date: IsoDate): Version | undefined {
@@ -181,7 +181,8 @@ function buildRooms(spec: DemoHotelSpec): RoomPlan[] {
         roomNumber,
         level,
         typeCode,
-        versions: [{ validFrom: spec.inServiceFrom, validTo: null, physicalBeds: beds, sellableCapacity: beds, reason: 'Initial inventory', origin: 'SEED' }],
+        // The demo's room types are all single beds (Triple to Six-Bed).
+        versions: [{ validFrom: spec.inServiceFrom, validTo: null, physicalBeds: beds, doubleBeds: 0, sellableCapacity: beds, reason: 'Initial inventory', origin: 'SEED' }],
       })
     }
   }

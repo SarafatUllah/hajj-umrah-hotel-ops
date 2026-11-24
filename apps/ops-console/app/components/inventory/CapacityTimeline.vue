@@ -14,6 +14,7 @@ const props = defineProps<{ hotelId: string, roomId: string, today: string }>()
 const { t } = useI18n()
 const api = useApi()
 const format = useFormat()
+const bedsOf = useBeds()
 const step = ref(0)
 const view = computed(() => timelineWindow(props.today, step.value))
 const from = computed(() => view.value.from)
@@ -71,7 +72,7 @@ const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && part
           <span class="truncate font-medium"><bdi>{{ labelOf(index) }}</bdi><span v-if="part.current" class="ms-1 text-(--primary)">· {{ t('timeline.now') }}</span></span>
           <template v-if="part.kind !== 'GAP'">
             <span class="text-section tabular">{{ t('capacity.haji', { count: part.sellableCapacity }) }}</span>
-            <span class="tabular text-(--fg-muted)">{{ t('capacity.beds', { count: part.physicalBeds }, part.physicalBeds ?? 0) }}</span>
+            <span class="tabular text-(--fg-muted)">{{ bedsOf(part.physicalBeds ?? 0, part.doubleBeds ?? 0) }}</span>
             <span v-if="part.deltaSellable" class="tabular">{{ changeOf(part.deltaSellable) }}</span>
             <span v-if="returns(index)" class="text-(--fg-muted)">{{ t('timeline.returns') }}</span>
           </template>
@@ -84,7 +85,7 @@ const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && part
           <div class="flex flex-col">
             <span class="text-small text-(--fg-muted)">{{ datesOf(part) }}<template v-if="part.current"> · {{ t('timeline.now') }}</template></span>
             <span class="font-medium"><bdi>{{ labelOf(index) }}</bdi></span>
-            <CapacityValue v-if="part.kind !== 'GAP'" :haji="part.sellableCapacity" :beds="part.physicalBeds" />
+            <CapacityValue v-if="part.kind !== 'GAP'" :haji="part.sellableCapacity" :beds="part.physicalBeds" :doubles="part.doubleBeds" />
             <span v-if="returns(index)" class="text-small text-(--fg-muted)">{{ t('timeline.returns') }}</span>
           </div>
         </li>

@@ -99,8 +99,11 @@ export interface CapacityPeriodDto {
 /** A season as other shapes name it. */
 export interface PeriodRef { id: string, name: string, kind: CapacityPeriodKind, startDate: IsoDate, endDate: IsoDate }
 
-/** Beds and Haji capacity: always the two numbers, never one (§1.4). */
-export interface CapacityValues { physicalBeds: number, sellableCapacity: number }
+/**
+ * Beds and Haji capacity: always the two numbers, never one (§1.4). `doubleBeds` says how many of the beds are double
+ * (a double sleeps two, a single one); the rest are single.
+ */
+export interface CapacityValues { physicalBeds: number, doubleBeds: number, sellableCapacity: number }
 
 export type CapacitySource = 'BASE' | 'PERIOD_OVERRIDE'
 
@@ -121,7 +124,7 @@ export interface CapacityTimelineResult {
 }
 
 /** One room's seasonal capacity in a season. */
-export interface OverrideListItem { id: string, roomId: string, roomNumber: string, physicalBeds: number, sellableCapacity: number, reason: string | null, createdAt: string }
+export interface OverrideListItem { id: string, roomId: string, roomNumber: string, physicalBeds: number, doubleBeds: number, sellableCapacity: number, reason: string | null, createdAt: string }
 
 /** Why a room the selection named would not take the season's capacity. */
 export type SkipReason = 'NOT_IN_INVENTORY_FOR_PERIOD' | 'ALREADY_OVERRIDDEN'

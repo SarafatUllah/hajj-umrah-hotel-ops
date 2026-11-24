@@ -14,6 +14,12 @@ const rawRoomNumber = z.string().min(1).max(40)
 const featureList = z.array(z.enum(ROOM_FEATURES)).max(ROOM_FEATURES.length)
 const capacityValue = z.number().int().min(0).max(MAX_BEDS_PER_ROOM)
 const physicalBedsValue = capacityValue.min(1)
+/**
+ * How many of the beds are double beds (the rest are single). Optional everywhere: left out, a new room takes its
+ * type's (or none, with its own beds), and a change keeps the room's (at most its new beds). The service checks it
+ * never exceeds the beds (422 `DOUBLE_BEDS_EXCEED_BEDS`).
+ */
+const doubleBedsValue = capacityValue.optional()
 
 export const createRoomSchema = z.object({
   floorId: uuid,
@@ -21,6 +27,7 @@ export const createRoomSchema = z.object({
   roomNumber: rawRoomNumber,
   inServiceFrom: isoDate,
   physicalBeds: physicalBedsValue.optional(),
+  doubleBeds: doubleBedsValue,
   sellableCapacity: capacityValue.optional(),
   features: featureList.default([]),
   notes: optionalText(2000),
@@ -51,6 +58,7 @@ export type UpdateRoomInput = z.infer<typeof updateRoomSchema>
 export const changeBaseConfigSchema = z.object({
   effectiveFrom: isoDate,
   physicalBeds: physicalBedsValue,
+  doubleBeds: doubleBedsValue,
   sellableCapacity: capacityValue,
   reason: safeText(500).optional(),
 }).strict()
@@ -67,6 +75,7 @@ export type RetireRoomInput = z.infer<typeof retireRoomSchema>
 export const reactivateRoomSchema = z.object({
   effectiveFrom: isoDate,
   physicalBeds: physicalBedsValue,
+  doubleBeds: doubleBedsValue,
   sellableCapacity: capacityValue,
   reason: safeText(500).optional(),
 }).strict()
@@ -87,6 +96,7 @@ export const bulkCreateRoomsSchema = z.object({
   numbers: z.array(rawRoomNumber).min(1).max(MAX_BULK_ROOMS).optional(),
   range: bulkRangeSchema.optional(),
   physicalBeds: physicalBedsValue.optional(),
+  doubleBeds: doubleBedsValue,
   sellableCapacity: capacityValue.optional(),
 }).strict().superRefine((body, ctx) => {
   const hasNumbers = body.numbers !== undefined

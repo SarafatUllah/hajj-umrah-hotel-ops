@@ -16,7 +16,7 @@ export type { PeriodRef, CapacityValues }
 export type { PeriodPhase }
 
 export function toBaseVersion(row: RoomBaseConfigRow): BaseVersion {
-  return { validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, sellableCapacity: row.sellableCapacity }
+  return { validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, doubleBeds: row.doubleBeds, sellableCapacity: row.sellableCapacity }
 }
 
 /** `BlockInput` (the pure calendar shape) from a persisted, ACTIVE block row (callers pass only non-cancelled blocks). */
@@ -26,11 +26,11 @@ export function toBlockInput(row: RoomOperationalBlockRow): BlockInput {
 
 /** `CapacityOverride` (the pure domain shape) from a persisted override row — drops `id`/`organizationId`/etc., which the domain layer never needs. */
 export function toCapacityOverride(row: RoomCapacityOverrideRow): CapacityOverride {
-  return { periodId: row.periodId, validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, sellableCapacity: row.sellableCapacity }
+  return { periodId: row.periodId, validFrom: row.validFrom, validTo: row.validTo, physicalBeds: row.physicalBeds, doubleBeds: row.doubleBeds, sellableCapacity: row.sellableCapacity }
 }
 
-function toEffectiveCapacityDto(cap: { physicalBeds: number, sellableCapacity: number, source: 'BASE' | 'PERIOD_OVERRIDE', periodId: string | null } | NextChangeCapacity, periodRefs: Map<string, PeriodRef>): EffectiveCapacityDto {
-  return { physicalBeds: cap.physicalBeds, sellableCapacity: cap.sellableCapacity, source: cap.source, period: cap.periodId ? (periodRefs.get(cap.periodId) ?? null) : null }
+function toEffectiveCapacityDto(cap: { physicalBeds: number, doubleBeds: number, sellableCapacity: number, source: 'BASE' | 'PERIOD_OVERRIDE', periodId: string | null } | NextChangeCapacity, periodRefs: Map<string, PeriodRef>): EffectiveCapacityDto {
+  return { physicalBeds: cap.physicalBeds, doubleBeds: cap.doubleBeds, sellableCapacity: cap.sellableCapacity, source: cap.source, period: cap.periodId ? (periodRefs.get(cap.periodId) ?? null) : null }
 }
 
 function toNextChangeDto(next: ReturnType<typeof nextCapacityChange>, periodRefs: Map<string, PeriodRef>): NextChangeDto | null {
@@ -100,6 +100,7 @@ export function toRoomDetail(refs: RoomDtoRefs & { baseVersionRows: RoomBaseConf
       validFrom: row.validFrom,
       validTo: row.validTo,
       physicalBeds: row.physicalBeds,
+      doubleBeds: row.doubleBeds,
       sellableCapacity: row.sellableCapacity,
       origin: row.origin as BaseConfigOrigin,
       reason: row.reason,
@@ -112,6 +113,7 @@ export function toRoomDetail(refs: RoomDtoRefs & { baseVersionRows: RoomBaseConf
         overrideId: row.id,
         period: { ...period, phase: periodPhase(period, refs.today) },
         physicalBeds: row.physicalBeds,
+        doubleBeds: row.doubleBeds,
         sellableCapacity: row.sellableCapacity,
       }]
     }),

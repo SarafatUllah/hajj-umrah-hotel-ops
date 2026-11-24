@@ -32,9 +32,9 @@ export interface RoomDetail extends RoomListItem {
   createdAt: string
   updatedAt: string
   /** Full history, oldest first. */
-  baseVersions: Array<{ id: string, validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, sellableCapacity: number, origin: BaseConfigOrigin, reason: string | null, createdAt: string }>
+  baseVersions: Array<{ id: string, validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, doubleBeds: number, sellableCapacity: number, origin: BaseConfigOrigin, reason: string | null, createdAt: string }>
   /** Every season this room has its own capacity in. */
-  seasons: Array<{ overrideId: string, period: PeriodRef & { phase: PeriodPhase }, physicalBeds: number, sellableCapacity: number }>
+  seasons: Array<{ overrideId: string, period: PeriodRef & { phase: PeriodPhase }, physicalBeds: number, doubleBeds: number, sellableCapacity: number }>
 }
 
 export type RoomListPage = Page<RoomListItem>

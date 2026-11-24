@@ -21,7 +21,7 @@ const errorMessage = useErrorMessage()
 const floors = useFloors(() => props.hotel.id)
 const types = useRoomTypes()
 // Opened from a floor (§25), that floor is already chosen.
-const empty = () => ({ floorId: props.floorId ?? '', roomTypeId: '', inServiceFrom: props.hotel.today, ownCapacity: false, physicalBeds: 4, sellableCapacity: 4 })
+const empty = () => ({ floorId: props.floorId ?? '', roomTypeId: '', inServiceFrom: props.hotel.today, ownCapacity: false, physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
 const form = ref(empty())
 const numbering = ref<RoomNumbering>({ mode: 'range', prefix: '', from: 1, to: 10, pad: 2, list: '' })
 watch(open, (isOpen) => {
@@ -32,6 +32,13 @@ watch(open, (isOpen) => {
 })
 const preview = computed(() => roomNumberPreview(numbering.value))
 const typeDefaults = computed(() => types.byId(form.value.roomTypeId))
+const bedsOf = useBeds()
+// Own capacity starts from the type's, beds and all, so only the difference is typed.
+watch(() => form.value.ownCapacity, (own) => {
+  const type = typeDefaults.value
+  if (!own || !type) return
+  form.value = { ...form.value, physicalBeds: type.defaultPhysicalBeds, doubleBeds: type.defaultDoubleBeds, sellableCapacity: type.defaultSellableCapacity }
+})
 const modes = computed(() => [{ value: 'range', label: t('rooms.byRange') }, { value: 'list', label: t('rooms.byList') }])
 
 function request(state: typeof form.value) {
@@ -40,7 +47,7 @@ function request(state: typeof form.value) {
     : { numbers: preview.value.numbers }
   return {
     floorId: state.floorId, roomTypeId: state.roomTypeId, inServiceFrom: state.inServiceFrom, ...numbers,
-    ...(state.ownCapacity ? { physicalBeds: state.physicalBeds, sellableCapacity: state.sellableCapacity } : {}),
+    ...(state.ownCapacity ? { physicalBeds: state.physicalBeds, doubleBeds: state.doubleBeds, sellableCapacity: state.sellableCapacity } : {}),
   }
 }
 const validate = validateWith(bulkCreateRoomsSchema, key => t(key), request)
@@ -93,11 +100,8 @@ const canSave = computed(() => preview.value.numbers.length > 0 && !tooMany.valu
             <p v-if="tooMany" class="text-small text-(--warning)">{{ t('rooms.tooMany', { max: MAX_BULK_ROOMS }) }}</p>
           </div>
         </fieldset>
-        <USwitch v-model="form.ownCapacity" :label="t('rooms.ownCapacity')" :description="typeDefaults ? t('rooms.typeDefaults', { beds: typeDefaults.defaultPhysicalBeds, haji: typeDefaults.defaultSellableCapacity }) : undefined" />
-        <div v-if="form.ownCapacity" class="grid grid-cols-2 gap-4">
-          <UFormField :label="t('capacity.bedsLabel')" name="physicalBeds" required><UInputNumber v-model="form.physicalBeds" :min="1" :max="30" class="w-full" /></UFormField>
-          <UFormField :label="t('capacity.hajiLabel')" name="sellableCapacity" required><UInputNumber v-model="form.sellableCapacity" :min="0" :max="30" class="w-full" /></UFormField>
-        </div>
+        <USwitch v-model="form.ownCapacity" :label="t('rooms.ownCapacity')" :description="typeDefaults ? t('rooms.typeDefaults', { beds: bedsOf(typeDefaults.defaultPhysicalBeds, typeDefaults.defaultDoubleBeds), haji: typeDefaults.defaultSellableCapacity }) : undefined" />
+        <BedsFields v-if="form.ownCapacity" v-model:beds="form.physicalBeds" v-model:doubles="form.doubleBeds" v-model:haji="form.sellableCapacity" />
         <UAlert v-if="refused.length" color="error" variant="soft" icon="i-lucide-triangle-alert" :title="t('rooms.numbersTaken', { list: refused.join(', ') }, refused.length)" role="alert" />
         <UAlert v-else-if="save.error.value" color="error" variant="soft" icon="i-lucide-triangle-alert" :title="errorMessage(save.error.value)" role="alert" />
         <div class="flex gap-2">

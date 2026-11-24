@@ -18,7 +18,8 @@ const { t } = useI18n()
 const api = useApi()
 const format = useFormat()
 const errorMessage = useErrorMessage()
-const form = ref({ effectiveFrom: '', physicalBeds: 4, sellableCapacity: 4, reason: '' })
+const form = ref({ effectiveFrom: '', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, reason: '' })
+const bedsOf = useBeds()
 /** The first night a change can start: today, and after the night the current capacity started. */
 const earliest = computed(() => {
   const current = props.room.baseVersions.at(-1)
@@ -28,7 +29,7 @@ const earliest = computed(() => {
 watch(open, (isOpen) => {
   if (!isOpen) return
   save.reset()
-  form.value = { effectiveFrom: earliest.value, physicalBeds: props.room.base?.physicalBeds ?? 4, sellableCapacity: props.room.base?.sellableCapacity ?? 4, reason: '' }
+  form.value = { effectiveFrom: earliest.value, physicalBeds: props.room.base?.physicalBeds ?? 4, doubleBeds: props.room.base?.doubleBeds ?? 0, sellableCapacity: props.room.base?.sellableCapacity ?? 4, reason: '' }
 })
 const request = (state: typeof form.value) => ({ ...state, reason: state.reason.trim() || undefined })
 const validate = validateWith(changeBaseConfigSchema, key => t(key), request)
@@ -48,13 +49,10 @@ const misfits = computed(() => (save.error.value ? [...new Set((toApiError(save.
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
         <UFormField :label="t('capacity.from')" :help="t('capacity.fromHelp')" name="effectiveFrom" required><UInput v-model="form.effectiveFrom" type="date" :min="earliest" dir="ltr" class="w-44" /></UFormField>
-        <div class="grid grid-cols-2 gap-4">
-          <UFormField :label="t('capacity.bedsLabel')" name="physicalBeds" required><UInputNumber v-model="form.physicalBeds" :min="1" :max="30" class="w-full" /></UFormField>
-          <UFormField :label="t('capacity.hajiLabel')" name="sellableCapacity" required><UInputNumber v-model="form.sellableCapacity" :min="0" :max="30" class="w-full" /></UFormField>
-        </div>
+        <BedsFields v-model:beds="form.physicalBeds" v-model:doubles="form.doubleBeds" v-model:haji="form.sellableCapacity" />
         <UFormField :label="t('capacity.reason')" name="reason" :hint="t('common.optional')"><UTextarea v-model="form.reason" :rows="2" :maxlength="500" class="w-full" /></UFormField>
         <p v-if="room.base && form.effectiveFrom" class="rounded-md bg-(--surface-2) p-3 text-small" aria-live="polite">
-          {{ t('capacity.beforeAfter', { date: format.date(form.effectiveFrom), beds: room.base.physicalBeds, haji: room.base.sellableCapacity, newBeds: form.physicalBeds, newHaji: form.sellableCapacity }) }}
+          {{ t('capacity.beforeAfter', { date: format.date(form.effectiveFrom), beds: bedsOf(room.base.physicalBeds, room.base.doubleBeds), haji: room.base.sellableCapacity, newBeds: bedsOf(form.physicalBeds, form.doubleBeds), newHaji: form.sellableCapacity }) }}
         </p>
         <UAlert v-if="save.error.value" color="error" variant="soft" icon="i-lucide-triangle-alert" :title="errorMessage(save.error.value)" :description="misfits.length ? t('settings.conflictingBookings', { list: misfits.join(', ') }) : undefined" role="alert" />
         <div class="flex gap-2">

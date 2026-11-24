@@ -329,3 +329,21 @@ describe('hotelRoomTypeUsage — one hotel\'s rooms per room type (its Room type
     await expect(hotelRoomTypeUsage(noRoomView, hotelA.id)).rejects.toBeInstanceOf(ForbiddenError)
   })
 })
+
+describe('room types — single and double beds', () => {
+  it('has no double beds unless said; keeps the layout; refuses more doubles than beds, sent together or alone', async () => {
+    const { scope } = await makeOrg(db)
+    const actor = await makeUser(db, scope)
+    const ctx = makeCtx(scope, { userId: actor.id, permissions: ['room.view', 'room.manage'], allHotels: true })
+
+    expect((await createRoomType(ctx, { ...VALID_CREATE, defaultDoubleBeds: 0 })).defaultDoubleBeds).toBe(0)
+    const double = await createRoomType(ctx, { code: 'DBL-01', name: 'Double Bed Room', defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2, sortOrder: 0 })
+    expect(double).toMatchObject({ defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2 })
+    expect((await listRoomTypes(ctx, {})).find(t => t.id === double.id)?.defaultDoubleBeds).toBe(1)
+
+    await expect(createRoomType(ctx, { code: 'BAD-01', name: 'Bad', defaultPhysicalBeds: 1, defaultDoubleBeds: 2, defaultSellableCapacity: 2, sortOrder: 0 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+    await expect(updateRoomType(ctx, double.id, { defaultDoubleBeds: 2 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+    await expect(updateRoomType(ctx, double.id, { defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2 })).resolves.toMatchObject({ defaultDoubleBeds: 1 })
+    expect(await updateRoomType(ctx, double.id, { defaultPhysicalBeds: 2, defaultDoubleBeds: 2, defaultSellableCapacity: 4 })).toMatchObject({ defaultPhysicalBeds: 2, defaultDoubleBeds: 2, defaultSellableCapacity: 4 })
+  })
+})

@@ -74,7 +74,8 @@ export const overrideSelectorSchema = z.union([
 export type OverrideSelector = z.infer<typeof overrideSelectorSchema>
 
 export const overrideSpecSchema = z.union([
-  z.object({ mode: z.literal('ABSOLUTE'), physicalBeds: physicalBedsValue, sellableCapacity: capacityValue }).strict(),
+  // `doubleBeds` left out: the room's own, at most the season's beds (a DELTA adds or removes single beds).
+  z.object({ mode: z.literal('ABSOLUTE'), physicalBeds: physicalBedsValue, doubleBeds: capacityValue.optional(), sellableCapacity: capacityValue }).strict(),
   z.object({ mode: z.literal('DELTA'), deltaBeds: deltaValue, deltaSellable: deltaValue }).strict(),
 ])
 

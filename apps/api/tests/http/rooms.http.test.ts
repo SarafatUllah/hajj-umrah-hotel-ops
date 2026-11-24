@@ -79,7 +79,7 @@ describe('rooms — authorization matrix', () => {
 
     const res = await client.request(`/api/hotels/${hotel.id}/rooms/${created.json.id}/base-config`, { method: 'POST', cookie, body: { effectiveFrom: TODAY, physicalBeds: 5, sellableCapacity: 5 } })
     expect(res.status).toBe(200)
-    expect(res.json.base).toEqual({ physicalBeds: 5, sellableCapacity: 5 })
+    expect(res.json.base).toEqual({ physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5 })
   })
 })
 
@@ -211,7 +211,7 @@ describe('rooms — end-to-end lifecycle over HTTP (acceptance example: Room 401
     const created = await client.request(`/api/hotels/${hotel.id}/rooms`, { method: 'POST', cookie, body: { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '401', inServiceFrom: PAST } })
     expect(created.status).toBe(201)
     expect(created.json.roomNumber).toBe('401')
-    expect(created.json.base).toEqual({ physicalBeds: 4, sellableCapacity: 4 })
+    expect(created.json.base).toEqual({ physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 })
     expect(created.json.status).toBe('AVAILABLE')
 
     const got = await client.request(`/api/hotels/${hotel.id}/rooms/${created.json.id}`, { cookie })

@@ -88,7 +88,7 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
       </section>
       <section class="surface-panel flex flex-wrap items-baseline gap-x-6 gap-y-1 p-5" aria-labelledby="tonight-heading">
         <h2 id="tonight-heading" class="text-subsection">{{ t('overview.tonight', { date: format.date(today, 'long') }) }}</h2>
-        <CapacityValue :haji="room.data.value.effective?.sellableCapacity" :beds="room.data.value.effective?.physicalBeds" class="text-section" />
+        <CapacityValue :haji="room.data.value.effective?.sellableCapacity" :beds="room.data.value.effective?.physicalBeds" :doubles="room.data.value.effective?.doubleBeds" class="text-section" />
         <span class="text-small" :class="room.data.value.effective?.period ? 'text-(--season)' : 'text-(--fg-muted)'">{{ room.data.value.effective ? sourceOf(room.data.value) : t('status.inventory.NOT_IN_INVENTORY') }}</span>
         <span class="text-small text-(--fg-muted)">{{ t('rooms.nextChange') }}: <NextChange :change="room.data.value.nextChange" /></span>
       </section>
@@ -101,7 +101,7 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
           <ul class="flex flex-col gap-2">
             <li v-for="version in [...room.data.value.baseVersions].reverse()" :key="version.id" class="flex flex-wrap items-baseline gap-x-3 text-small">
               <span class="tabular">{{ version.validTo ? `${format.date(version.validFrom, 'short')} – ${format.date(version.validTo)}` : t('capacity.since', { date: format.date(version.validFrom) }) }}</span>
-              <CapacityValue :haji="version.sellableCapacity" :beds="version.physicalBeds" />
+              <CapacityValue :haji="version.sellableCapacity" :beds="version.physicalBeds" :doubles="version.doubleBeds" />
               <span v-if="version.reason" class="text-(--fg-muted)"><bdi>{{ version.reason }}</bdi></span>
             </li>
           </ul>
@@ -114,7 +114,7 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
               <NuxtLink :to="`${base}/seasons/${season.period.id}`" class="font-medium hover:underline"><bdi>{{ season.period.name }}</bdi></NuxtLink>
               <StatusBadge domain="season" :value="season.period.phase" />
               <NightsRange :from="season.period.startDate" :to="season.period.endDate" :count="false" />
-              <CapacityValue :haji="season.sellableCapacity" :beds="season.physicalBeds" />
+              <CapacityValue :haji="season.sellableCapacity" :beds="season.physicalBeds" :doubles="season.doubleBeds" />
             </li>
           </ul>
         </section>

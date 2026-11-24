@@ -98,6 +98,8 @@ export interface RoomTypeListItem {
   code: string
   name: string
   defaultPhysicalBeds: number
+  /** How many of the default beds are double beds; the rest are single. */
+  defaultDoubleBeds: number
   defaultSellableCapacity: number
   description: string | null
   sortOrder: number

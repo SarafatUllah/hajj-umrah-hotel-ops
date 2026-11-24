@@ -11,7 +11,7 @@ const format = useFormat()
   <span v-if="!change" class="text-(--fg-muted)">—</span>
   <span v-else-if="change.kind === 'LEAVES_INVENTORY'" class="text-small">{{ format.date(change.date) }}: {{ t('rooms.retires') }}</span>
   <span v-else class="text-small">
-    {{ format.date(change.date) }}: <CapacityValue :haji="change.capacity.sellableCapacity" :beds="change.capacity.physicalBeds" />
+    {{ format.date(change.date) }}: <CapacityValue :haji="change.capacity.sellableCapacity" :beds="change.capacity.physicalBeds" :doubles="change.capacity.doubleBeds" />
     <template v-if="change.capacity.period"> (<bdi>{{ change.capacity.period.name }}</bdi>)</template>
     <template v-else-if="change.kind === 'ENTERS_INVENTORY'"> ({{ t('rooms.entersInventory') }})</template>
   </span>

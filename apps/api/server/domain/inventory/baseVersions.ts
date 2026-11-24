@@ -1,9 +1,9 @@
 import { type IsoDate, addDays, toEpochDay } from '@hajj/contracts/utils/dates'
-import type { BaseVersion } from './capacity'
+import { assertBedLayout, type BaseVersion } from './capacity'
 import { InventoryRuleError } from './rules'
 
 export interface BaseVersionRow extends BaseVersion { id: string }
-export interface CapacityValues { physicalBeds: number, sellableCapacity: number }
+export interface CapacityValues { physicalBeds: number, doubleBeds: number, sellableCapacity: number }
 export interface Closing { id: string, validTo: IsoDate }
 
 function last(versions: BaseVersionRow[]): BaseVersionRow | null {
@@ -26,9 +26,10 @@ export function planBaseChange(versions: BaseVersionRow[], effectiveFrom: IsoDat
   if (toEpochDay(effectiveFrom) <= toEpochDay(current.validFrom)) {
     throw new InventoryRuleError('BASE_CHANGE_BEFORE_CURRENT', `The change must take effect after the current version starts (${current.validFrom})`)
   }
+  assertBedLayout(next.physicalBeds, next.doubleBeds)
   return {
     close: { id: current.id, validTo: addDays(effectiveFrom, -1) },
-    insert: { validFrom: effectiveFrom, validTo: null, physicalBeds: next.physicalBeds, sellableCapacity: next.sellableCapacity },
+    insert: { validFrom: effectiveFrom, validTo: null, physicalBeds: next.physicalBeds, doubleBeds: next.doubleBeds, sellableCapacity: next.sellableCapacity },
   }
 }
 
@@ -51,5 +52,6 @@ export function planReactivate(versions: BaseVersionRow[], effectiveFrom: IsoDat
   if (toEpochDay(effectiveFrom) <= toEpochDay(current.validTo)) {
     throw new InventoryRuleError('REACTIVATE_BEFORE_RETIREMENT_END', `Reactivation must be after the last in-service night (${current.validTo})`)
   }
-  return { insert: { validFrom: effectiveFrom, validTo: null, physicalBeds: next.physicalBeds, sellableCapacity: next.sellableCapacity } }
+  assertBedLayout(next.physicalBeds, next.doubleBeds)
+  return { insert: { validFrom: effectiveFrom, validTo: null, physicalBeds: next.physicalBeds, doubleBeds: next.doubleBeds, sellableCapacity: next.sellableCapacity } }
 }

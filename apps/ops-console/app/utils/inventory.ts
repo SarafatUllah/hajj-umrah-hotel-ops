@@ -36,6 +36,11 @@ export function roomNumberPreview(numbering: RoomNumbering): RoomNumberPreview {
   return { numbers: [...seen], invalid, duplicates: [...duplicates], requested }
 }
 
+/** The Haji a bed layout sleeps: one per single bed, two per double (what a form fills in; the Haji stays editable). */
+export function hajiForBeds(singles: number, doubles: number): number {
+  return singles + 2 * doubles
+}
+
 /** The capacity timeline shows twelve whole months at a time, from the month before today's. */
 export const TIMELINE_MONTHS = 12
 const TIMELINE_LEAD_MONTHS = 1
@@ -57,6 +62,7 @@ export interface TimelinePart {
   to: string
   nights: number
   physicalBeds: number | null
+  doubleBeds: number | null
   sellableCapacity: number | null
   seasonName: string | null
   /**
@@ -80,7 +86,7 @@ export interface TimelinePart {
 export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
   const today = toEpochDay(result.meta.today)
   const part = (kind: TimelinePart['kind'], from: string, to: string, values: Partial<TimelinePart> = {}): TimelinePart => ({
-    kind, from, to, nights: rangeLength({ from, to }), physicalBeds: null, sellableCapacity: null, seasonName: null, startsOn: from, endsOn: to, deltaSellable: null, deltaBeds: null,
+    kind, from, to, nights: rangeLength({ from, to }), physicalBeds: null, doubleBeds: null, sellableCapacity: null, seasonName: null, startsOn: from, endsOn: to, deltaSellable: null, deltaBeds: null,
     past: toEpochDay(to) < today, current: toEpochDay(from) <= today && today <= toEpochDay(to), ...values,
   })
   const parts: TimelinePart[] = []
@@ -95,6 +101,7 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
     }
     const values = {
       physicalBeds: segment.physicalBeds,
+      doubleBeds: segment.doubleBeds,
       sellableCapacity: segment.sellableCapacity,
       seasonName: segment.periodId ? (result.refs.periods[segment.periodId]?.name ?? null) : null,
       startsOn: index === 0 && result.extent ? result.extent.firstFrom : segment.from,

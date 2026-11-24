@@ -1,6 +1,7 @@
 import { MAX_BEDS_PER_ROOM, MAX_CAPACITY_PERIOD_DAYS } from '@hajj/contracts/constants/inventory'
 import { type IsoDate, addDays, makeRange, rangeLength, toEpochDay } from '@hajj/contracts/utils/dates'
 import type { CapacityValues } from './baseVersions'
+import { assertBedLayout, keptDoubleBeds } from './capacity'
 import { InventoryRuleError } from './rules'
 import type { PeriodPhase } from '@hajj/contracts/types/inventory'
 
@@ -62,16 +63,23 @@ export function assertPeriodDeletable(period: PeriodDates, overrideCount: number
 }
 
 export type OverrideSpec =
-  | { mode: 'ABSOLUTE', physicalBeds: number, sellableCapacity: number }
+  | { mode: 'ABSOLUTE', physicalBeds: number, doubleBeds?: number, sellableCapacity: number }
   | { mode: 'DELTA', deltaBeds: number, deltaSellable: number }
 
-/** DELTA is applied to the room's BASE capacity on the period's first night. */
+/**
+ * DELTA is applied to the room's BASE capacity on the period's first night. The double beds are the room's own (at
+ * most the season's beds: a DELTA adds or removes single beds) unless an ABSOLUTE spec names them.
+ */
 export function computeOverrideValues(spec: OverrideSpec, baseAtPeriodStart: CapacityValues): CapacityValues {
-  const v = spec.mode === 'ABSOLUTE'
-    ? { physicalBeds: spec.physicalBeds, sellableCapacity: spec.sellableCapacity }
-    : { physicalBeds: baseAtPeriodStart.physicalBeds + spec.deltaBeds, sellableCapacity: baseAtPeriodStart.sellableCapacity + spec.deltaSellable }
+  const beds = spec.mode === 'ABSOLUTE' ? spec.physicalBeds : baseAtPeriodStart.physicalBeds + spec.deltaBeds
+  const v = {
+    physicalBeds: beds,
+    doubleBeds: spec.mode === 'ABSOLUTE' && spec.doubleBeds !== undefined ? spec.doubleBeds : keptDoubleBeds(baseAtPeriodStart.doubleBeds, Math.max(beds, 0)),
+    sellableCapacity: spec.mode === 'ABSOLUTE' ? spec.sellableCapacity : baseAtPeriodStart.sellableCapacity + spec.deltaSellable,
+  }
   if (v.physicalBeds < 1 || v.physicalBeds > MAX_BEDS_PER_ROOM || v.sellableCapacity < 0 || v.sellableCapacity > MAX_BEDS_PER_ROOM) {
     throw new InventoryRuleError('OVERRIDE_OUT_OF_RANGE', `Resulting capacity must be 1-${MAX_BEDS_PER_ROOM} beds and 0-${MAX_BEDS_PER_ROOM} sellable`, 'validation')
   }
+  assertBedLayout(v.physicalBeds, v.doubleBeds)
   return v
 }

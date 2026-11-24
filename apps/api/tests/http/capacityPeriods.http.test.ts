@@ -163,7 +163,7 @@ describe('capacity-periods — end-to-end lifecycle over HTTP (acceptance exampl
       method: 'POST', cookie, body: { selector: { roomIds: [room401.id] }, spec: { mode: 'ABSOLUTE', physicalBeds: 6, sellableCapacity: 6 } },
     })
     expect(previewRes.status).toBe(200)
-    expect(previewRes.json.applied).toEqual([{ roomId: room401.id, roomNumber: '401', before: { physicalBeds: 4, sellableCapacity: 4 }, after: { physicalBeds: 6, sellableCapacity: 6 } }])
+    expect(previewRes.json.applied).toEqual([{ roomId: room401.id, roomNumber: '401', before: { physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }, after: { physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6 } }])
 
     const applyRes = await client.request(`/api/hotels/${hotel.id}/capacity-periods/${periodId}/overrides`, {
       method: 'POST', cookie, body: { selector: { roomIds: [room401.id] }, spec: { mode: 'ABSOLUTE', physicalBeds: 6, sellableCapacity: 6 }, reason: 'Hajj surge' },
@@ -177,7 +177,7 @@ describe('capacity-periods — end-to-end lifecycle over HTTP (acceptance exampl
 
     const timeline = await client.request(`/api/hotels/${hotel.id}/rooms/${room401.id}/capacity-timeline?from=${SEASON_START}&to=${SEASON_END}`, { cookie })
     expect(timeline.status).toBe(200)
-    expect(timeline.json.segments).toEqual([{ from: SEASON_START, to: SEASON_END, physicalBeds: 6, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId }])
+    expect(timeline.json.segments).toEqual([{ from: SEASON_START, to: SEASON_END, physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId }])
     expect(Object.keys(timeline.json.refs.periods)).toEqual([periodId])
 
     const overridesList = await client.request(`/api/hotels/${hotel.id}/capacity-periods/${periodId}/overrides`, { cookie })
