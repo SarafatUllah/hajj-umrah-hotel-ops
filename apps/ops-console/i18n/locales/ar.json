@@ -341,7 +341,6 @@
     "beds": "الأسرّة الافتراضية",
     "haji": "سعة الحجاج الافتراضية",
     "hajiHelp": "قد تزيد على الأسرّة عند إضافة أسرّة إضافية.",
-    "usage": "الغرف التي تستخدمه",
     "description": "الوصف",
     "sortOrder": "ترتيب العرض",
     "sortOrderHelp": "الأرقام الأصغر تأتي أولًا.",
@@ -353,12 +352,13 @@
     "saved": "تم حفظ {name}.",
     "defaultsSaved": "تم تحديث القيم الافتراضية لـ {name}. لم تتغير الغرف القائمة.",
     "deactivateTitle": "إيقاف {name}؟",
-    "deactivateUsage": "لن يُعرض {name} للغرف الجديدة. تحتفظ به الغرف التي تستخدمه ({count}).",
+    "deactivateUsage": "لن يُعرض {name} للغرف الجديدة. تحتفظ به الغرف التي تستخدمه ({count} في كل الفنادق).",
     "deactivateText": "لن يُعرض {name} للغرف الجديدة. تحتفظ به الغرف التي تستخدمه.",
     "deactivateNamed": "أوقف {name}",
     "activateNamed": "فعّل {name}",
     "deactivated": "تم إيقاف {name}.",
-    "activated": "تم تفعيل {name}."
+    "activated": "تم تفعيل {name}.",
+    "usageHere": "الغرف في {hotel}"
   },
   "demo": {
     "title": "البيانات التجريبية",
@@ -533,7 +533,12 @@
     "season": "موسم",
     "notInInventory": "خارج المخزون",
     "now": "الآن",
-    "returns": "تعود تلقائيًا"
+    "returns": "تعود تلقائيًا",
+    "since": "من {date}",
+    "until": "حتى {date}",
+    "fewer": "أقل بـ {count} حاج من قبل",
+    "more": "أكثر بـ {count} حاج من قبل",
+    "showing": "المعروض: {from} – {to}"
   },
   "blocks": {
     "title": "احجب غرفًا",

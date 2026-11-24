@@ -6,11 +6,12 @@
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const { me } = useStaffSession()
+const { hotel } = useCurrentHotel()
 </script>
 
 <template>
   <HotelFrame tab="roomTypes" :title="t('hotel.tab.roomTypes')">
     <p class="flex items-center gap-2 text-(--fg-muted)"><UIcon name="i-lucide-info" class="size-4 shrink-0" />{{ t('roomTypes.subtitle', { organization: me?.organization.name ?? '' }) }}</p>
-    <RoomTypesPanel />
+    <RoomTypesPanel v-if="hotel" :hotel="hotel" />
   </HotelFrame>
 </template>

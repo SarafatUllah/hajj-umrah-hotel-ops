@@ -114,6 +114,32 @@ export function capacitySegments(versions: BaseVersion[], overrides: CapacityOve
   return out.map(seg => ({ from: fromEpochDay(seg.from), to: fromEpochDay(seg.to), ...seg.cap }))
 }
 
+/**
+ * The real first night of `range`'s first segment and the real last night of its last one (`lastTo: null`: it never
+ * ends — an open-ended normal capacity with no later change). A window cuts only those two: every segment between
+ * starts and ends inside it. `null` when the room has no segment in `range`. Computed over every boundary the room
+ * has (its versions and overrides, inside or outside the window), so `overrides` must be ALL of the room's.
+ */
+export function segmentsExtent(versions: BaseVersion[], overrides: CapacityOverride[], range: NightRange): { firstFrom: IsoDate, lastTo: IsoDate | null } | null {
+  const inWindow = capacitySegments(versions, overrides, range)
+  const head = inWindow[0]
+  const tail = inWindow[inWindow.length - 1]
+  if (!head || !tail) return null
+  const first = Math.min(toEpochDay(range.from), ...versions.map(v => toEpochDay(v.validFrom)))
+  const boundaries = [
+    ...versions.flatMap(v => (v.validTo === null ? [] : [toEpochDay(v.validTo)])),
+    ...overrides.flatMap(o => [toEpochDay(o.validFrom), toEpochDay(o.validTo)]),
+  ]
+  // One night past every boundary: a segment still running there runs for ever.
+  const last = Math.max(toEpochDay(range.to), ...boundaries) + 1
+  const whole = capacitySegments(versions, overrides, { from: fromEpochDay(first), to: fromEpochDay(last) })
+  const containing = (date: IsoDate) => whole.find(s => s.from <= date && date <= s.to)
+  const start = containing(head.from)
+  const end = containing(tail.to)
+  if (!start || !end) return null
+  return { firstFrom: start.from, lastTo: toEpochDay(end.to) === last ? null : end.to }
+}
+
 /** Lowest sellable capacity over every night of a stay; null if the room is not in inventory for the whole stay. */
 export function minSellableOverStay(versions: BaseVersion[], overrides: CapacityOverride[], stay: NightRange): number | null {
   const segs = capacitySegments(versions, overrides, stay)

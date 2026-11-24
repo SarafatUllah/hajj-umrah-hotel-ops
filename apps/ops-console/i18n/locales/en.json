@@ -341,7 +341,6 @@
     "beds": "Default beds",
     "haji": "Default Haji capacity",
     "hajiHelp": "Can be higher than beds when extra beds are added.",
-    "usage": "Rooms using it",
     "description": "Description",
     "sortOrder": "Sort order",
     "sortOrderHelp": "Lower numbers come first.",
@@ -353,12 +352,13 @@
     "saved": "{name} saved.",
     "defaultsSaved": "{name} defaults updated. Existing rooms were not changed.",
     "deactivateTitle": "Deactivate {name}?",
-    "deactivateUsage": "{name} won't be offered for new rooms. Rooms already using it keep it ({count}).",
+    "deactivateUsage": "{name} won't be offered for new rooms. Rooms already using it keep it ({count} in all hotels).",
     "deactivateText": "{name} won't be offered for new rooms. Rooms using it keep it.",
     "deactivateNamed": "Deactivate {name}",
     "activateNamed": "Activate {name}",
     "deactivated": "{name} deactivated.",
-    "activated": "{name} activated."
+    "activated": "{name} activated.",
+    "usageHere": "Rooms at {hotel}"
   },
   "demo": {
     "title": "Demo data",
@@ -533,7 +533,12 @@
     "season": "Season",
     "notInInventory": "Not in inventory",
     "now": "Now",
-    "returns": "returns automatically"
+    "returns": "returns automatically",
+    "since": "From {date}",
+    "until": "Until {date}",
+    "fewer": "{count} Haji fewer than before",
+    "more": "{count} Haji more than before",
+    "showing": "Showing {from} – {to}"
   },
   "blocks": {
     "title": "Block rooms",

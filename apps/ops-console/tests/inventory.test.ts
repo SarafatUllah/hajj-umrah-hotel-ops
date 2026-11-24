@@ -27,6 +27,8 @@ describe('the capacity timeline (§29)', () => {
       { from: '2027-05-01', to: '2027-07-31', physicalBeds: 6, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: 'p1' },
       { from: '2027-08-01', to: '2027-08-20', physicalBeds: 4, sellableCapacity: 4, source: 'BASE', periodId: null },
     ],
+    // Normal since 2025 (before the window); retired after 20 Aug.
+    extent: { firstFrom: '2025-01-01', lastTo: '2027-08-20' },
     refs: { periods: { p1: { id: 'p1', name: 'Hajj 2027', kind: 'HAJJ', startDate: '2027-05-01', endDate: '2027-07-31' } } },
   }
 
@@ -39,6 +41,36 @@ describe('the capacity timeline (§29)', () => {
       ['GAP', '2027-08-21', '2027-08-31', null, null],
     ])
     expect(parts[0]).toMatchObject({ nights: 30, past: false, current: true })
+  })
+
+  it('shows each part\'s real dates, never the window\'s edges', () => {
+    expect(timelineOf(result).map(p => [p.startsOn, p.endsOn])).toEqual([
+      ['2025-01-01', '2027-04-30'],
+      ['2027-05-01', '2027-07-31'],
+      ['2027-08-01', '2027-08-20'],
+      ['2027-08-21', null],
+    ])
+  })
+
+  it('a room\'s normal capacity with no end reads "from" its first night in any window (room D-01)', () => {
+    const now: CapacityTimelineResult = {
+      range: { from: '2026-09-25', to: '2027-10-29' },
+      meta: { today: '2026-11-24' },
+      segments: [
+        { from: '2026-11-22', to: '2026-11-22', physicalBeds: 2, sellableCapacity: 3, source: 'BASE', periodId: null },
+        { from: '2026-11-23', to: '2027-10-29', physicalBeds: 2, sellableCapacity: 2, source: 'BASE', periodId: null },
+      ],
+      extent: { firstFrom: '2026-11-22', lastTo: null },
+      refs: { periods: {} },
+    }
+    expect(timelineOf(now).map(p => [p.kind, p.startsOn, p.endsOn, p.deltaSellable])).toEqual([
+      ['GAP', null, '2026-11-21', null],
+      ['NORMAL', '2026-11-22', '2026-11-22', null],
+      ['NORMAL', '2026-11-23', null, -1],
+    ])
+    // "Later": the window starts in March 2027; the capacity still started on 23 Nov 2026.
+    const later: CapacityTimelineResult = { ...now, range: { from: '2027-03-26', to: '2028-04-28' }, segments: [{ ...now.segments[1]!, from: '2027-03-26', to: '2028-04-28' }], extent: { firstFrom: '2026-11-23', lastTo: null } }
+    expect(timelineOf(later).map(p => [p.startsOn, p.endsOn])).toEqual([['2026-11-23', null]])
   })
 })
 

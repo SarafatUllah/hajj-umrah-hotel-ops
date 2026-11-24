@@ -5,9 +5,9 @@ import { ConflictError, NotFoundError } from '../errors/domainError'
 import { tenantRepos } from '../repositories'
 import type { RoomTypePatch, RoomTypeRow } from '../repositories/tenant'
 import type { AuthContext } from '../security/authContext'
-import { requireAllHotels, requireOrgPermission } from '../security/authorize'
+import { authorizeHotel, requireAllHotels, requireOrgPermission } from '../security/authorize'
 import { recordAudit } from './audit'
-import type { RoomTypeListItem } from '@hajj/contracts/types/hotel'
+import type { HotelRoomTypeUsage, RoomTypeListItem } from '@hajj/contracts/types/hotel'
 
 export type { RoomTypeListItem }
 
@@ -52,6 +52,17 @@ export async function listRoomTypes(ctx: AuthContext, query: ListRoomTypesQuery)
   const usageCounts = ctx.authz.allHotels ? await computeUsageCounts(ctx) : undefined
 
   return rows.map(row => toRoomTypeListItem(row, usageCounts))
+}
+
+/**
+ * Rooms in inventory tonight at ONE hotel, per room type (that hotel's Room types tab): `room.view` in that hotel is
+ * enough — a hotel's own staff may count their own rooms. Only the organization-wide count stays `allHotels`-only.
+ * The same grouped query as `usageCounts` above, given that one hotel and its own local today.
+ */
+export async function hotelRoomTypeUsage(ctx: AuthContext, hotelId: string): Promise<HotelRoomTypeUsage> {
+  const { hotel } = await authorizeHotel(ctx, 'room.view', hotelId, { allowInactive: true })
+  const counts = await tenantRepos(ctx.db, ctx.scope).roomTypes.usageCounts([{ hotelId: hotel.id, asOf: todayInTimezone(hotel.timezone, ctx.now()) }])
+  return Object.fromEntries(counts)
 }
 
 export async function createRoomType(ctx: AuthContext, input: CreateRoomTypeInput): Promise<RoomTypeListItem> {

@@ -90,6 +90,9 @@ export interface FloorListItem {
  * is filled for a caller who sees every hotel, and `null` for anyone else — a hotel's own staff would otherwise learn
  * room counts of hotels they cannot see.
  */
+/** Rooms in inventory tonight at one hotel, per room type id (`GET /hotels/:id/room-type-usage`); a type it has none of is absent. */
+export type HotelRoomTypeUsage = Record<string, number>
+
 export interface RoomTypeListItem {
   id: string
   code: string

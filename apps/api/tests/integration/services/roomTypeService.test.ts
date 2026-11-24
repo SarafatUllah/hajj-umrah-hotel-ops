@@ -11,6 +11,7 @@ import {
   activateRoomType,
   createRoomType,
   deactivateRoomType,
+  hotelRoomTypeUsage,
   listRoomTypes,
   updateRoomType,
 } from '../../../server/services/roomTypeService'
@@ -292,5 +293,39 @@ describe('room type audit atomicity', () => {
 
     const rows = await db.select().from(roomType).where(eq(roomType.organizationId, scope.organizationId))
     expect(rows).toEqual([])
+  })
+})
+
+describe('hotelRoomTypeUsage — one hotel\'s rooms per room type (its Room types tab)', () => {
+  async function twoHotels() {
+    const { scope } = await makeOrg(db)
+    const hotelA = await makeHotel(db, scope, { timezone: 'UTC' })
+    const hotelB = await makeHotel(db, scope, { timezone: 'UTC' })
+    const floorA = await makeFloor(db, trustedHotelScope(scope, hotelA.id))
+    const floorB = await makeFloor(db, trustedHotelScope(scope, hotelB.id))
+    const double = await makeRoomType(db, scope)
+    const quad = await makeRoomType(db, scope)
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelA.id), floorA.id, double.id, {}, { validFrom: '2020-01-01', validTo: null })
+    // Retired long ago -> not in inventory tonight.
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelA.id), floorA.id, double.id, {}, { validFrom: '2019-01-01', validTo: '2019-06-01' })
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelB.id), floorB.id, quad.id, {}, { validFrom: '2020-01-01', validTo: null })
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelB.id), floorB.id, quad.id, {}, { validFrom: '2020-01-01', validTo: null })
+    return { scope, hotelA, hotelB, double, quad }
+  }
+
+  it('counts only that hotel\'s rooms in inventory tonight, never another hotel\'s', async () => {
+    const { scope, hotelA, hotelB, double, quad } = await twoHotels()
+    const ctx = makeCtx(scope, { permissions: ['room.view'], allHotels: true })
+    expect(await hotelRoomTypeUsage(ctx, hotelA.id)).toEqual({ [double.id]: 1 })
+    expect(await hotelRoomTypeUsage(ctx, hotelB.id)).toEqual({ [quad.id]: 2 })
+  })
+
+  it('is open to the hotel\'s own staff (room.view there), and 404 for a hotel they cannot see', async () => {
+    const { scope, hotelA, hotelB, double } = await twoHotels()
+    const ownStaff = makeCtx(scope, { permissions: ['room.view'], allHotels: false, hotelIds: [hotelA.id] })
+    expect(await hotelRoomTypeUsage(ownStaff, hotelA.id)).toEqual({ [double.id]: 1 })
+    await expect(hotelRoomTypeUsage(ownStaff, hotelB.id)).rejects.toBeInstanceOf(NotFoundError)
+    const noRoomView = makeCtx(scope, { permissions: ['booking.view'], allHotels: false, hotelIds: [hotelA.id] })
+    await expect(hotelRoomTypeUsage(noRoomView, hotelA.id)).rejects.toBeInstanceOf(ForbiddenError)
   })
 })

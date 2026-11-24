@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capacitySegments, effectiveCapacityAt, findOverlaps, minSellableOverStay, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
+import { capacitySegments, effectiveCapacityAt, findOverlaps, minSellableOverStay, segmentsExtent, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
 import { baseHotelAverage, combineAverages, dateEffectiveHotelAverage, formatRatio, makeAverage, rangeEffectiveAverage, type RoomCapacityInput } from '../../../../server/domain/inventory/averages'
 import { makeRange } from '@hajj/contracts/utils/dates'
 
@@ -58,6 +58,33 @@ describe('versioned base configuration', () => {
     expect(capacitySegments(gappy, [], makeRange('2027-05-01', '2027-05-31'))).toEqual([
       { from: '2027-05-10', to: '2027-05-20', physicalBeds: 3, sellableCapacity: 3, source: 'BASE', periodId: null },
     ])
+  })
+})
+
+describe('segmentsExtent (the window cuts the first and last segment, never the real capacity)', () => {
+  // D-01: 3 Haji on its first night, 2 Haji from the next one with no end.
+  const d01: BaseVersion[] = [
+    { validFrom: '2026-11-22', validTo: '2026-11-22', physicalBeds: 2, sellableCapacity: 3 },
+    { validFrom: '2026-11-23', validTo: null, physicalBeds: 2, sellableCapacity: 2 },
+  ]
+
+  it('an open-ended normal capacity never ends, whichever window shows it', () => {
+    expect(segmentsExtent(d01, [], makeRange('2026-09-25', '2027-10-29'))).toEqual({ firstFrom: '2026-11-22', lastTo: null })
+    // "Later": the window starts months after the capacity did, which is not when it began.
+    expect(segmentsExtent(d01, [], makeRange('2027-03-26', '2028-04-28'))).toEqual({ firstFrom: '2026-11-23', lastTo: null })
+  })
+
+  it('a segment cut by the window reports its real first and last night', () => {
+    const o = [hajj2027()]
+    expect(segmentsExtent(base44, o, makeRange('2027-06-01', '2027-06-30'))).toEqual({ firstFrom: '2027-05-01', lastTo: '2027-07-31' })
+    expect(segmentsExtent(base44, o, makeRange('2027-03-01', '2027-06-15'))).toEqual({ firstFrom: '2025-01-01', lastTo: '2027-07-31' })
+    expect(segmentsExtent(base44, o, makeRange('2027-07-15', '2027-09-30'))).toEqual({ firstFrom: '2027-05-01', lastTo: null })
+  })
+
+  it('a retired room\'s capacity ends on its last night; nothing in the window, no extent', () => {
+    const retired: BaseVersion[] = [{ validFrom: '2025-01-01', validTo: '2027-12-31', physicalBeds: 4, sellableCapacity: 4 }]
+    expect(segmentsExtent(retired, [], makeRange('2027-01-01', '2027-03-31'))).toEqual({ firstFrom: '2025-01-01', lastTo: '2027-12-31' })
+    expect(segmentsExtent(retired, [], makeRange('2028-01-01', '2028-03-31'))).toBeNull()
   })
 })
 

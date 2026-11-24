@@ -9,7 +9,7 @@ import type {
   UpdateCapacityPeriodInput,
 } from '@hajj/contracts/schemas/capacityPeriod'
 import { InvalidRangeError, type IsoDate, maxIsoDate, minIsoDate, type NightRange, rangeLength, todayInTimezone } from '@hajj/contracts/utils/dates'
-import { type BaseVersion, baseCapacityAt, capacitySegments, effectiveCapacityAt } from '../domain/inventory/capacity'
+import { type BaseVersion, baseCapacityAt, capacitySegments, effectiveCapacityAt, segmentsExtent } from '../domain/inventory/capacity'
 import { assertOverridesChangeable, assertPeriodDeletable, assertPeriodPatchAllowed, assertPeriodRange, computeOverrideValues, periodPhase } from '../domain/inventory/capacityPeriodRules'
 import { InventoryRuleError } from '../domain/inventory/rules'
 import { extractPgError, translateDbError } from '../errors/dbErrors'
@@ -719,11 +719,16 @@ export async function getRoomCapacityTimeline(ctx: AuthContext, hotelId: string,
   if (!roomRow) throw new NotFoundError('ROOM_NOT_FOUND')
 
   const range = { from: query.from, to: query.to }
+  // ALL the room's overrides (one per season, few), not only the window's: the extent of the segments the window
+  // cuts depends on the boundaries outside it.
   const [versionRows, overrideRows] = await Promise.all([
     hotelScoped.roomBaseConfigs.versionsForRoom(roomRow.id),
-    hotelScoped.roomCapacityOverrides.findByRoomIds([roomRow.id], range),
+    hotelScoped.roomCapacityOverrides.findAllForRoom(roomRow.id),
   ])
-  const segments = capacitySegments(versionRows.map(toBaseVersion), overrideRows.map(toCapacityOverride), range)
+  const versions = versionRows.map(toBaseVersion)
+  const overrides = overrideRows.map(toCapacityOverride)
+  const segments = capacitySegments(versions, overrides, range)
+  const extent = segmentsExtent(versions, overrides, range)
 
   // S13: refs hold EXACTLY the periods the returned segments reference — derived from the segments,
   // not from the override rows, since an override row on nights where the room is not in inventory
@@ -733,5 +738,5 @@ export async function getRoomCapacityTimeline(ctx: AuthContext, hotelId: string,
   const refs: Record<string, PeriodRef> = {}
   for (const p of periods) refs[p.id] = { id: p.id, name: p.name, kind: p.kind as CapacityPeriodKind, startDate: p.startDate, endDate: p.endDate }
 
-  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, segments, refs: { periods: refs } }
+  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, segments, extent, refs: { periods: refs } }
 }

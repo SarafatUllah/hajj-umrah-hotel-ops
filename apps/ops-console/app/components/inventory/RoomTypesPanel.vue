@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import type { RoomTypeListItem } from '@hajj/contracts/types/hotel'
+import type { HotelRoomTypeUsage, RoomTypeListItem } from '@hajj/contracts/types/hotel'
 
 /**
- * The organization's room types (§26), shared by all hotels: on their own page and on each hotel's Room types tab.
- * Everyone with `room.view` reads them; adding, editing and deactivating need `room.manage` with all hotels — a
- * hotel's own manager sees why not. "Rooms using it" (every hotel's rooms) only for those who see every hotel.
+ * The organization's room types (§26), shared by all hotels, on a hotel's Room types tab: how many of THIS hotel's
+ * rooms use each (in inventory tonight), never the whole organization's. Everyone with `room.view` there reads
+ * them; adding, editing and deactivating need `room.manage` with all hotels — a hotel's own manager sees why not.
  */
+const props = defineProps<{ hotel: { id: string, name: string } }>()
 const { t } = useI18n()
 const api = useApi()
 const notify = useNotify()
@@ -15,7 +16,7 @@ const access = useAccess()
 const includeInactive = ref(false)
 const types = useApiQuery(() => ['room-types', includeInactive.value], () => api<RoomTypeListItem[]>('/room-types', { query: { includeInactive: String(includeInactive.value) } }))
 const canManage = computed(() => access.value.can('room.manage') && access.value.hasAllHotels)
-const showUsage = computed(() => access.value.hasAllHotels)
+const usage = useApiQuery(() => ['room-type-usage', props.hotel.id], () => api<HotelRoomTypeUsage>(`/hotels/${props.hotel.id}/room-type-usage`))
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['room-types'] })
 
 const drawerOpen = ref(false)
@@ -63,7 +64,7 @@ const setActive = useMutation({
             <th scope="col" class="px-4 py-2 text-start">{{ t('roomTypes.code') }}</th>
             <th scope="col" class="px-4 py-2 text-end">{{ t('roomTypes.beds') }}</th>
             <th scope="col" class="px-4 py-2 text-end">{{ t('roomTypes.haji') }}</th>
-            <th v-if="showUsage" scope="col" class="px-4 py-2 text-end">{{ t('roomTypes.usage') }}</th>
+            <th scope="col" class="px-4 py-2 text-end">{{ t('roomTypes.usageHere', { hotel: hotel.name }) }}</th>
             <th scope="col" class="px-4 py-2 text-start">{{ t('floors.status') }}</th>
             <th v-if="canManage" scope="col" class="px-4 py-2"><span class="sr-only">{{ t('common.actions') }}</span></th>
           </tr>
@@ -74,7 +75,7 @@ const setActive = useMutation({
             <td class="px-4 py-3" dir="ltr">{{ type.code }}</td>
             <td class="px-4 py-3 text-end tabular">{{ type.defaultPhysicalBeds }}</td>
             <td class="px-4 py-3 text-end tabular">{{ type.defaultSellableCapacity }}</td>
-            <td v-if="showUsage" class="px-4 py-3 text-end tabular">{{ type.usageCount ?? '—' }}</td>
+            <td class="px-4 py-3 text-end tabular">{{ usage.data.value ? (usage.data.value[type.id] ?? 0) : '—' }}</td>
             <td class="px-4 py-3"><UBadge :color="type.isActive ? 'success' : 'neutral'" variant="soft">{{ type.isActive ? t('floors.active') : t('floors.inactive') }}</UBadge></td>
             <td v-if="canManage" class="px-4 py-3 text-end">
               <div class="flex justify-end gap-1">

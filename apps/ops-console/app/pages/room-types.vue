@@ -1,14 +1,13 @@
 <script setup lang="ts">
-/** The organization's room types (§26), shared by all hotels: the list itself is `RoomTypesPanel`. */
+/**
+ * Room types live on each hotel's Room types tab (§23, §26), counted for that hotel, and the sidebar opens the
+ * selected hotel's: an old link to this page opens the same, or asks which hotel first.
+ */
 definePageMeta({ middleware: 'auth' })
-const { t } = useI18n()
-const { me } = useStaffSession()
-useSeoMeta({ title: () => t('roomTypes.title') })
+const { lastHotelCode } = useHotelScope()
+await navigateTo(lastHotelCode.value ? `/hotels/${encodeURIComponent(lastHotelCode.value)}/room-types` : '/select-hotel?next=room-types', { replace: true })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <PageHeader :title="t('roomTypes.title')" :description="t('roomTypes.subtitle', { organization: me?.organization.name ?? '' })" />
-    <RoomTypesPanel />
-  </div>
+  <div />
 </template>

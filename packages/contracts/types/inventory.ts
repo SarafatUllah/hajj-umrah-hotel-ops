@@ -107,11 +107,16 @@ export type CapacitySource = 'BASE' | 'PERIOD_OVERRIDE'
 /** A room's capacity over consecutive nights, and where it comes from (its normal capacity, or a season). */
 export interface CapacitySegment extends NightRange, CapacityValues { source: CapacitySource, periodId: string | null }
 
-/** A room's capacity over a window (`GET …/rooms/:id/capacity-timeline`); nights out of inventory have no segment. */
+/**
+ * A room's capacity over a window (`GET …/rooms/:id/capacity-timeline`); nights out of inventory have no segment.
+ * The window cuts its first and last segment: `extent` holds their real first and last night (`lastTo: null`: it
+ * never ends), so a part is never shown as starting or ending where only the window does. `null` without segments.
+ */
 export interface CapacityTimelineResult {
   range: { from: IsoDate, to: IsoDate }
   meta: { today: IsoDate }
   segments: CapacitySegment[]
+  extent: { firstFrom: IsoDate, lastTo: IsoDate | null } | null
   refs: { periods: Record<string, PeriodRef> }
 }
 

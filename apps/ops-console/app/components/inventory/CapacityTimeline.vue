@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
 import { addDays } from '@hajj/contracts/utils/dates'
-import { signed, timelineOf } from '../../utils/inventory'
+import { type TimelinePart, timelineOf } from '../../utils/inventory'
 
 /**
  * A room's capacity over time (§29): one ribbon — "Normal", then a season, then "Normal" again — each part with Haji
  * (large) and beds (small), the change at each boundary, a season returning automatically, nights out of inventory
  * hatched, today marked. It runs in reading order (right to left in Arabic). A list on small screens. The server
- * decides every capacity; the window moves by six months.
+ * decides every capacity; the window moves by six months. Each part shows its real dates ("from 23 Nov 2026" when
+ * it never ends), never the window's edges, and its change from the part before in words.
  */
 const props = defineProps<{ hotelId: string, roomId: string, today: string }>()
 const { t } = useI18n()
@@ -28,6 +29,17 @@ const labelOf = (index: number) => {
   if (part.kind === 'GAP') return t('timeline.notInInventory')
   return part.kind === 'SEASON' ? part.seasonName ?? t('timeline.season') : t('timeline.normal')
 }
+/** A part's real dates: from–to, "from" a date when it never ends, "until" one when it began before what is known. */
+function datesOf(part: TimelinePart): string {
+  if (part.startsOn !== null && part.endsOn === null) return t('timeline.since', { date: format.date(part.startsOn) })
+  if (part.startsOn === null && part.endsOn !== null) return t('timeline.until', { date: format.date(part.endsOn) })
+  const first = part.startsOn ?? part.from
+  const last = part.endsOn ?? part.to
+  if (first === last) return format.date(first)
+  // The year shows on both ends when they differ: "23 Nov – 29 Oct 2027" read as one year.
+  return `${format.date(first, first.slice(0, 4) === last.slice(0, 4) ? 'short' : undefined)} – ${format.date(last)}`
+}
+const changeOf = (delta: number) => (delta < 0 ? t('timeline.fewer', { count: -delta }) : t('timeline.more', { count: delta }))
 /** After a season, the normal capacity comes back by itself: said so, so nobody resets anything. */
 const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && parts.value[index - 1]?.kind === 'SEASON'
 </script>
@@ -44,7 +56,7 @@ const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && part
     <ErrorState v-if="timeline.error.value" :error="timeline.error.value" @retry="timeline.refetch()" />
     <USkeleton v-else-if="timeline.isPending.value" class="h-24" />
     <template v-else>
-      <p class="text-small text-(--fg-muted)">{{ format.date(from) }} – {{ format.date(to) }}</p>
+      <p class="text-small text-(--fg-muted)">{{ t('timeline.showing', { from: format.date(from), to: format.date(to) }) }}</p>
       <ol class="hidden overflow-x-auto md:flex" :aria-label="t('timeline.title')">
         <li
           v-for="(part, index) in parts"
@@ -60,17 +72,17 @@ const returns = (index: number) => parts.value[index]?.kind === 'NORMAL' && part
           <template v-if="part.kind !== 'GAP'">
             <span class="text-section tabular">{{ t('capacity.haji', { count: part.sellableCapacity }) }}</span>
             <span class="tabular text-(--fg-muted)">{{ t('capacity.beds', { count: part.physicalBeds }, part.physicalBeds ?? 0) }}</span>
-            <span v-if="part.deltaSellable" class="tabular"><bdi dir="ltr">{{ signed(part.deltaSellable) }}</bdi> {{ t('capacity.hajiShort') }}</span>
+            <span v-if="part.deltaSellable" class="tabular">{{ changeOf(part.deltaSellable) }}</span>
             <span v-if="returns(index)" class="text-(--fg-muted)">{{ t('timeline.returns') }}</span>
           </template>
-          <span class="mt-auto tabular text-(--fg-muted)">{{ format.date(part.from, 'short') }} – {{ format.date(part.to) }}</span>
+          <span class="mt-auto tabular text-(--fg-muted)">{{ datesOf(part) }}</span>
         </li>
       </ol>
       <ol class="flex flex-col gap-3 md:hidden">
         <li v-for="(part, index) in parts" :key="part.from" class="flex gap-3" :class="{ 'opacity-60': part.past }">
           <span class="mt-1 size-2.5 shrink-0 rounded-full" :class="part.kind === 'SEASON' ? 'bg-(--season)' : part.kind === 'GAP' ? 'border border-(--fg-muted)' : 'bg-(--fg-muted)'" aria-hidden="true" />
           <div class="flex flex-col">
-            <span class="text-small text-(--fg-muted)">{{ format.date(part.from, 'short') }} – {{ format.date(part.to) }}<template v-if="part.current"> · {{ t('timeline.now') }}</template></span>
+            <span class="text-small text-(--fg-muted)">{{ datesOf(part) }}<template v-if="part.current"> · {{ t('timeline.now') }}</template></span>
             <span class="font-medium"><bdi>{{ labelOf(index) }}</bdi></span>
             <CapacityValue v-if="part.kind !== 'GAP'" :haji="part.sellableCapacity" :beds="part.physicalBeds" />
             <span v-if="returns(index)" class="text-small text-(--fg-muted)">{{ t('timeline.returns') }}</span>

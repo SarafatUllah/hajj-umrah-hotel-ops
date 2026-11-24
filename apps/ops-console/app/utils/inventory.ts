@@ -45,6 +45,12 @@ export interface TimelinePart {
   physicalBeds: number | null
   sellableCapacity: number | null
   seasonName: string | null
+  /**
+   * Its real first and last night: the window cuts the first and last part, never the capacity itself. `startsOn:
+   * null`: nights out of inventory up to `endsOn`; `endsOn: null`: it never ends (or, out of inventory, from then on).
+   */
+  startsOn: string | null
+  endsOn: string | null
   /** The change from the part before (presentation only: a subtraction), `null` at the start or after a gap. */
   deltaSellable: number | null
   deltaBeds: number | null
@@ -55,25 +61,30 @@ export interface TimelinePart {
 /**
  * The server's capacity segments as timeline parts (§29): each named, the nights between segments (and after the last
  * one) as "not in inventory", the change at each boundary. The server decided every capacity; nothing is recomputed.
+ * Dates are the real ones (`result.extent` for the two the window cuts), never the window's edges.
  */
 export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
   const today = toEpochDay(result.meta.today)
   const part = (kind: TimelinePart['kind'], from: string, to: string, values: Partial<TimelinePart> = {}): TimelinePart => ({
-    kind, from, to, nights: rangeLength({ from, to }), physicalBeds: null, sellableCapacity: null, seasonName: null, deltaSellable: null, deltaBeds: null,
+    kind, from, to, nights: rangeLength({ from, to }), physicalBeds: null, sellableCapacity: null, seasonName: null, startsOn: from, endsOn: to, deltaSellable: null, deltaBeds: null,
     past: toEpochDay(to) < today, current: toEpochDay(from) <= today && today <= toEpochDay(to), ...values,
   })
   const parts: TimelinePart[] = []
   let cursor = result.range.from
   let previous: TimelinePart | null = null
-  for (const segment of result.segments) {
+  const lastIndex = result.segments.length - 1
+  for (const [index, segment] of result.segments.entries()) {
     if (toEpochDay(segment.from) > toEpochDay(cursor)) {
-      parts.push(part('GAP', cursor, addDays(segment.from, -1)))
+      // Before the first segment, out of inventory for as long as the window can tell: "until" its last night.
+      parts.push(part('GAP', cursor, addDays(segment.from, -1), index === 0 ? { startsOn: null } : {}))
       previous = null
     }
     const values = {
       physicalBeds: segment.physicalBeds,
       sellableCapacity: segment.sellableCapacity,
       seasonName: segment.periodId ? (result.refs.periods[segment.periodId]?.name ?? null) : null,
+      startsOn: index === 0 && result.extent ? result.extent.firstFrom : segment.from,
+      endsOn: index === lastIndex && result.extent ? result.extent.lastTo : segment.to,
       deltaSellable: previous ? segment.sellableCapacity - (previous.sellableCapacity ?? 0) : null,
       deltaBeds: previous ? segment.physicalBeds - (previous.physicalBeds ?? 0) : null,
     }
@@ -81,7 +92,8 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
     parts.push(previous)
     cursor = addDays(segment.to, 1)
   }
-  if (toEpochDay(cursor) <= toEpochDay(result.range.to)) parts.push(part('GAP', cursor, result.range.to))
+  // After the last segment: out of inventory "from" its first night.
+  if (toEpochDay(cursor) <= toEpochDay(result.range.to)) parts.push(part('GAP', cursor, result.range.to, lastIndex >= 0 ? { endsOn: null } : {}))
   return parts
 }
 
