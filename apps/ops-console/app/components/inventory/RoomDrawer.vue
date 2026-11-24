@@ -84,7 +84,7 @@ const fieldError = computed(() => (save.error.value ? ['ALREADY_EXISTS', 'INVALI
         </UFormField>
         <div class="grid grid-cols-2 gap-4">
           <UFormField :label="t('rooms.floor')" name="floorId" required><USelect v-model="form.floorId" :items="floorItems" class="w-full" /></UFormField>
-          <UFormField :label="t('rooms.type')" name="roomTypeId" required><USelect v-model="form.roomTypeId" :items="typeItems" class="w-full" /></UFormField>
+          <RoomTypeField v-model="form.roomTypeId" :items="typeItems" />
         </div>
         <template v-if="!room">
           <UFormField :label="t('rooms.inServiceFrom')" name="inServiceFrom" required><UInput v-model="form.inServiceFrom" type="date" dir="ltr" class="w-44" /></UFormField>

@@ -12,7 +12,7 @@ import { heldWhile } from '../../utils/forms'
  * 10, two digits") or a list pasted one per line — previewed live as they will be stored. All or nothing: numbers
  * that exist already (retired rooms included: numbers are never reused) are marked, and nothing is created.
  */
-const props = defineProps<{ hotel: HotelSummary }>()
+const props = defineProps<{ hotel: HotelSummary, floorId?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [RoomListItem[]] }>()
 const { t } = useI18n()
@@ -20,7 +20,8 @@ const api = useApi()
 const errorMessage = useErrorMessage()
 const floors = useFloors(() => props.hotel.id)
 const types = useRoomTypes()
-const empty = () => ({ floorId: '', roomTypeId: '', inServiceFrom: props.hotel.today, ownCapacity: false, physicalBeds: 4, sellableCapacity: 4 })
+// Opened from a floor (§25), that floor is already chosen.
+const empty = () => ({ floorId: props.floorId ?? '', roomTypeId: '', inServiceFrom: props.hotel.today, ownCapacity: false, physicalBeds: 4, sellableCapacity: 4 })
 const form = ref(empty())
 const numbering = ref<RoomNumbering>({ mode: 'range', prefix: '', from: 1, to: 10, pad: 2, list: '' })
 watch(open, (isOpen) => {
@@ -69,7 +70,7 @@ const canSave = computed(() => preview.value.numbers.length > 0 && !tooMany.valu
         <HotelStamp :hotel="hotel" />
         <div class="grid gap-4 sm:grid-cols-3">
           <UFormField :label="t('rooms.floor')" name="floorId" required><USelect v-model="form.floorId" :items="floors.items.value" class="w-full" /></UFormField>
-          <UFormField :label="t('rooms.type')" name="roomTypeId" required><USelect v-model="form.roomTypeId" :items="types.items.value" class="w-full" /></UFormField>
+          <RoomTypeField v-model="form.roomTypeId" :items="types.items.value" />
           <UFormField :label="t('rooms.inServiceFrom')" name="inServiceFrom" required><UInput v-model="form.inServiceFrom" type="date" dir="ltr" class="w-full" /></UFormField>
         </div>
         <fieldset class="flex flex-col gap-3">

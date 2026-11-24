@@ -90,7 +90,10 @@
       "settings": "Settings",
       "documents": "Documents",
       "activity": "Activity",
-      "bookingRules": "Booking rules"
+      "bookingRules": "Booking rules",
+      "rooms": "Rooms",
+      "roomTypes": "Room types",
+      "seasons": "Seasonal capacity"
     },
     "structure": "Structure",
     "floors": "Active floors",
@@ -207,7 +210,9 @@
     "deactivateNamed": "Deactivate {label}",
     "activateNamed": "Activate {label}",
     "deactivated": "{label} deactivated.",
-    "activated": "{label} activated."
+    "activated": "{label} activated.",
+    "addRoomsNamed": "Add rooms on {label}",
+    "roomsOf": "Rooms on {label}"
   },
   "settings": {
     "readOnly": "You can see these settings but not change them.",
@@ -517,7 +522,8 @@
     "reactivated": "Room {room} is back in inventory.",
     "retiresFrom": "Leaves inventory from {date}",
     "retireUnderstand": "I understand the room leaves inventory from this night",
-    "retireScheduled": "Room {room} leaves inventory from {date}."
+    "retireScheduled": "Room {room} leaves inventory from {date}.",
+    "newType": "New room type"
   },
   "timeline": {
     "title": "Capacity timeline",

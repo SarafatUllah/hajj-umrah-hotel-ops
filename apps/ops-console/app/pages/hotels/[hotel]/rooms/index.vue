@@ -87,7 +87,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
 </script>
 
 <template>
-  <HotelFrame :title="t('nav.rooms')">
+  <HotelFrame tab="rooms" :title="t('nav.rooms')">
     <template #actions>
       <template v-if="canManage">
         <UButton icon="i-lucide-plus" :disabled="isInactive" @click="drawer = 'many'">{{ t('rooms.addMany') }}</UButton>

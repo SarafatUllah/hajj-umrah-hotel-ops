@@ -90,7 +90,10 @@
       "settings": "الإعدادات",
       "documents": "المستندات",
       "activity": "السجل",
-      "bookingRules": "قواعد الحجز"
+      "bookingRules": "قواعد الحجز",
+      "rooms": "الغرف",
+      "roomTypes": "أنواع الغرف",
+      "seasons": "السعة الموسمية"
     },
     "structure": "الهيكل",
     "floors": "الطوابق النشطة",
@@ -207,7 +210,9 @@
     "deactivateNamed": "أوقف {label}",
     "activateNamed": "فعّل {label}",
     "deactivated": "تم إيقاف {label}.",
-    "activated": "تم تفعيل {label}."
+    "activated": "تم تفعيل {label}.",
+    "addRoomsNamed": "أضف غرفًا في {label}",
+    "roomsOf": "غرف {label}"
   },
   "settings": {
     "readOnly": "يمكنك رؤية هذه الإعدادات دون تغييرها.",
@@ -517,7 +522,8 @@
     "reactivated": "عادت الغرفة {room} إلى المخزون.",
     "retiresFrom": "تخرج من المخزون من {date}",
     "retireUnderstand": "أفهم أن الغرفة تخرج من المخزون من هذه الليلة",
-    "retireScheduled": "تخرج الغرفة {room} من المخزون من {date}."
+    "retireScheduled": "تخرج الغرفة {room} من المخزون من {date}.",
+    "newType": "نوع غرفة جديد"
   },
   "timeline": {
     "title": "الخط الزمني للسعة",

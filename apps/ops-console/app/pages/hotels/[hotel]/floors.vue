@@ -6,6 +6,8 @@ import { levelName } from '../../../utils/floors'
 /**
  * A hotel's floors (§25): level, label, rooms in inventory today, status. Add one, add many, edit, deactivate (tier
  * 1: hidden from room forms, history kept) or activate — all with `room.manage`, and not while the hotel is inactive.
+ * A floor's rooms open from its count, and "Add rooms" adds rooms on it straight away (its room types too, from the
+ * form), so a hotel is set up from here.
  */
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
@@ -19,12 +21,18 @@ const includeInactive = ref(false)
 const floors = useApiQuery(() => ['floors', hotelId.value, includeInactive.value], () => api<FloorListItem[]>(`/hotels/${hotelId.value}/floors`, { query: { includeInactive: String(includeInactive.value) } }), { enabled: ready })
 const canManage = computed(() => ready.value && access.value.canInHotel('room.manage', hotelId.value))
 
-const drawer = ref<'one' | 'many' | null>(null)
+const drawer = ref<'one' | 'many' | 'rooms' | null>(null)
 const editing = ref<FloorListItem | null>(null)
 const openOne = (floor: FloorListItem | null) => {
   editing.value = floor
   drawer.value = 'one'
 }
+const roomsFloor = ref<FloorListItem | null>(null)
+const addRooms = (floor: FloorListItem) => {
+  roomsFloor.value = floor
+  drawer.value = 'rooms'
+}
+const roomsOf = (floor: FloorListItem) => ({ path: `/hotels/${encodeURIComponent(hotel.value?.code ?? '')}/rooms`, query: { floor: floor.id } })
 async function saved(message: string): Promise<void> {
   notify.done(message)
   await hotelRefresh(hotelId.value)
@@ -76,10 +84,11 @@ const setActive = useMutation({
           <tr v-for="floor in floors.data.value" :key="floor.id" :class="{ 'text-(--fg-muted)': !floor.isActive }">
             <td class="px-4 py-3 tabular">{{ levelName(floor.level, t) }}</td>
             <td class="px-4 py-3"><bdi>{{ floor.label }}</bdi></td>
-            <td class="px-4 py-3 text-end tabular">{{ floor.roomCount }}</td>
+            <td class="px-4 py-3 text-end tabular"><NuxtLink :to="roomsOf(floor)" class="hover:underline" :aria-label="t('floors.roomsOf', { label: floor.label })">{{ floor.roomCount }}</NuxtLink></td>
             <td class="px-4 py-3"><UBadge :color="floor.isActive ? 'success' : 'neutral'" variant="soft" :icon="floor.isActive ? 'i-lucide-circle-check' : 'i-lucide-circle-pause'">{{ floor.isActive ? t('floors.active') : t('floors.inactive') }}</UBadge></td>
             <td v-if="canManage" class="px-4 py-3 text-end">
               <div class="flex justify-end gap-1">
+                <UButton v-if="floor.isActive" size="sm" color="neutral" variant="outline" icon="i-lucide-plus" :disabled="isInactive" :aria-label="t('floors.addRoomsNamed', { label: floor.label })" @click="addRooms(floor)">{{ t('rooms.addMany') }}</UButton>
                 <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :disabled="isInactive" :aria-label="t('floors.editNamed', { label: floor.label })" @click="openOne(floor)" />
                 <UButton v-if="floor.isActive" size="sm" color="neutral" variant="ghost" :disabled="isInactive" :aria-label="t('floors.deactivateNamed', { label: floor.label })" @click="deactivating = floor">{{ t('floors.deactivate') }}</UButton>
                 <UButton v-else size="sm" color="neutral" variant="ghost" :disabled="isInactive" :loading="setActive.isPending.value" :aria-label="t('floors.activateNamed', { label: floor.label })" @click="setActive.mutate({ floor, active: true })">{{ t('floors.activate') }}</UButton>
@@ -92,6 +101,7 @@ const setActive = useMutation({
 
     <template v-if="hotel">
       <FloorDrawer :open="drawer === 'one'" :hotel="hotel" :floor="editing" @update:open="value => { if (!value) drawer = null }" @saved="floor => saved(t('floors.saved', { label: floor.label }))" />
+      <BulkRoomsDrawer :open="drawer === 'rooms'" :hotel="hotel" :floor-id="roomsFloor?.id" @update:open="value => { if (!value) drawer = null }" @saved="created => saved(t('rooms.created', { count: created.length }, created.length))" />
       <BulkFloorsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="created => saved(t('floors.created', created.length))" />
       <ConfirmDialog
         :open="!!deactivating"

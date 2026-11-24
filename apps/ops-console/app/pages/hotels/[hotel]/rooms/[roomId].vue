@@ -61,7 +61,7 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
 </script>
 
 <template>
-  <HotelFrame :title="room.data.value ? t('rooms.roomNamed', { room: room.data.value.roomNumber }) : t('nav.rooms')">
+  <HotelFrame tab="rooms" :title="room.data.value ? t('rooms.roomNamed', { room: room.data.value.roomNumber }) : t('nav.rooms')">
     <template #actions>
       <template v-if="room.data.value">
         <UButton v-if="can('room.block') && room.data.value.inInventory" icon="i-lucide-lock" :disabled="isInactive" @click="drawer = 'block'">{{ t('rooms.blockRoom') }}</UButton>

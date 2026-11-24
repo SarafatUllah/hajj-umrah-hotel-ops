@@ -71,7 +71,7 @@ const dialog = computed(() => {
 </script>
 
 <template>
-  <HotelFrame :title="season.data.value?.name ?? t('nav.seasons')">
+  <HotelFrame tab="seasons" :title="season.data.value?.name ?? t('nav.seasons')">
     <template #actions>
       <template v-if="season.data.value && canManage">
         <UButton v-if="phase === 'FUTURE'" :to="`${base}/seasons/${periodId}/apply`" icon="i-lucide-layers-plus">{{ t('seasons.apply') }}</UButton>
