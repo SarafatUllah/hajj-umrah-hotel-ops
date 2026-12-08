@@ -1,20 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
-import { bedLayout, hajiForBeds, roomNumberPreview, signed, timelineOf, timelineWindow } from '../app/utils/inventory'
+import { MAX_BULK_ROOMS } from '@hajj/contracts/constants/inventory'
+import { bedLayout, hajiForBeds, nextRoomNumber, referenceRate, roomNumbersFrom, roomRowProblems, signed, suggestedFirstRoomNumber, partsByNight, timelineOf, timelineWindow } from '../app/utils/inventory'
 
-describe('the bulk rooms preview (§27)', () => {
-  it('a range gives its numbers as the API will store them', () => {
-    expect(roomNumberPreview({ mode: 'range', prefix: '4', from: 1, to: 3, pad: 2, list: '' })).toEqual({ numbers: ['401', '402', '403'], invalid: [], duplicates: [], requested: 3 })
+describe('numbering new rooms (§27)', () => {
+  it('counts up from the first number, keeping its prefix and its width', () => {
+    expect(roomNumbersFrom('401', 3)).toEqual(['401', '402', '403'])
+    expect(roomNumbersFrom('A-09', 3)).toEqual(['A-09', 'A-10', 'A-11'])
+    expect(roomNumbersFrom('001', 2)).toEqual(['001', '002'])
+    expect(roomNumbersFrom('G', 2)).toEqual(['G1', 'G2'])
   })
 
-  it('a range larger than one creation allows is counted, not built (a typo of 50000 must not freeze the page)', () => {
-    const preview = roomNumberPreview({ mode: 'range', prefix: '', from: 1, to: 999_999, pad: 0, list: '' })
-    expect(preview).toEqual({ numbers: [], invalid: [], duplicates: [], requested: 999_999 })
+  it('makes nothing for no count, and never more than the most at once', () => {
+    expect(roomNumbersFrom('401', 0)).toEqual([])
+    expect(roomNumbersFrom('401', Number.NaN)).toEqual([])
+    expect(roomNumbersFrom('1', 999_999)).toHaveLength(MAX_BULK_ROOMS)
   })
 
-  it('a pasted list is normalized (Arabic digits, case), with the invalid and repeated ones named', () => {
-    const preview = roomNumberPreview({ mode: 'list', prefix: '', from: 0, to: 0, pad: 0, list: '٤٠١\n402\n\n 402 \n-bad\nb12' })
-    expect(preview).toEqual({ numbers: ['401', '402', 'B12'], invalid: ['-bad'], duplicates: ['402'], requested: 5 })
+  it('suggests the floor\'s hundreds, after the rooms it has already', () => {
+    expect(suggestedFirstRoomNumber(4, 0)).toBe('401')
+    expect(suggestedFirstRoomNumber(4, 3)).toBe('404')
+    expect(suggestedFirstRoomNumber(0, 0)).toBe('1')
+    expect(suggestedFirstRoomNumber(-1, 2)).toBe('3')
+  })
+
+  it('continues after the floor\'s highest number, keeping its prefix and width', () => {
+    expect(nextRoomNumber(['201', '210', '205'])).toBe('211')
+    expect(nextRoomNumber(['A-09', 'A-08'])).toBe('A-10')
+    expect(nextRoomNumber(['G'])).toBeNull()
+    expect(nextRoomNumber([])).toBeNull()
+  })
+
+  it('marks invalid numbers and every row of a repeated one (Arabic-Indic digits and case read as stored)', () => {
+    const problems = roomRowProblems(['401', '-bad', '٤٠١', '402', 'b12', 'B12'])
+    expect([...problems.invalid]).toEqual([1])
+    expect([...problems.repeated].sort()).toEqual([0, 2, 4, 5])
   })
 })
 
@@ -64,7 +84,7 @@ describe('the capacity timeline (§29)', () => {
       refs: { periods: {} },
     }
     expect(timelineOf(now).map(p => [p.kind, p.startsOn, p.endsOn, p.deltaSellable])).toEqual([
-      ['GAP', null, '2026-11-21', null],
+      ['NOT_OPEN', null, '2026-11-21', null],
       ['NORMAL', '2026-11-22', '2026-11-22', null],
       ['NORMAL', '2026-11-23', null, -1],
     ])
@@ -85,15 +105,45 @@ describe('the capacity timeline (§29)', () => {
   })
 })
 
-describe('the capacity timeline\'s view (§29)', () => {
-  it('is twelve whole months from the month before today\'s; Earlier and Later move a whole view, never overlapping', () => {
-    expect(timelineWindow('2026-11-24', 0)).toEqual({ from: '2026-10-01', to: '2027-09-30' })
-    expect(timelineWindow('2026-11-24', 1)).toEqual({ from: '2027-10-01', to: '2028-09-30' })
-    expect(timelineWindow('2026-11-24', -1)).toEqual({ from: '2025-10-01', to: '2026-09-30' })
+describe('the capacity calendar\'s view (§29)', () => {
+  it('is six whole months from today\'s month; Earlier and Later move a whole view, never overlapping', () => {
+    expect(timelineWindow('2026-11-24', 0)).toEqual({ from: '2026-11-01', to: '2027-04-30' })
+    expect(timelineWindow('2026-11-24', 1)).toEqual({ from: '2027-05-01', to: '2027-10-31' })
+    expect(timelineWindow('2026-11-24', -1)).toEqual({ from: '2026-05-01', to: '2026-10-31' })
   })
 
-  it('crosses the year when today is in January', () => {
-    expect(timelineWindow('2027-01-15', 0)).toEqual({ from: '2026-12-01', to: '2027-11-30' })
+  it('crosses the year', () => {
+    expect(timelineWindow('2027-01-15', -1)).toEqual({ from: '2026-07-01', to: '2026-12-31' })
+  })
+
+})
+
+describe('the capacity calendar\'s nights', () => {
+  it('a gap after the room\'s first night is out of inventory, not "not open yet"', () => {
+    const reopened: CapacityTimelineResult = {
+      range: { from: '2027-01-01', to: '2027-01-10' },
+      meta: { today: '2027-01-01' },
+      segments: [{ from: '2027-01-06', to: '2027-01-10', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null }],
+      extent: { firstFrom: '2026-06-01', lastTo: null },
+      refs: { periods: {} },
+    }
+    expect(timelineOf(reopened).map(p => p.kind)).toEqual(['GAP', 'NORMAL'])
+  })
+
+  it('gives each night its part', () => {
+    const nights = partsByNight(timelineOf({
+      range: { from: '2027-01-01', to: '2027-01-04' },
+      meta: { today: '2027-01-01' },
+      segments: [
+        { from: '2027-01-01', to: '2027-01-02', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null },
+        { from: '2027-01-03', to: '2027-01-04', physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: 'p1' },
+      ],
+      extent: { firstFrom: '2026-01-01', lastTo: null },
+      refs: { periods: { p1: { id: 'p1', name: 'Hajj', kind: 'HAJJ', startDate: '2027-01-03', endDate: '2027-01-04' } } },
+    }))
+    expect([...nights].map(([night, part]) => [night, part.kind, part.sellableCapacity])).toEqual([
+      ['2027-01-01', 'NORMAL', 4], ['2027-01-02', 'NORMAL', 4], ['2027-01-03', 'SEASON', 5], ['2027-01-04', 'SEASON', 5],
+    ])
   })
 })
 
@@ -114,5 +164,24 @@ describe('the Haji a bed layout sleeps (§1.4)', () => {
 describe('a capacity change as shown', () => {
   it('always carries its sign, and zero has none', () => {
     expect([signed(2), signed(-1), signed(0)]).toEqual(['+2', '-1', '0'])
+  })
+})
+
+describe('the rate a room\'s own price is read against', () => {
+  const rate = (startDate: string, endDate: string, amountHalalas: number, extra: Partial<{ roomTypeId: string, priceType: string, unit: 'PER_PERSON_NIGHT' | 'PER_ROOM_NIGHT' }> = {}) =>
+    ({ roomTypeId: 'double', priceType: 'PUBLIC', unit: 'PER_ROOM_NIGHT' as const, startDate, endDate, amountHalalas, ...extra })
+
+  it('takes today\'s public rate of the type, else the next one to start', () => {
+    const rates = [rate('2027-07-01', '2027-07-31', 3000), rate('2027-05-01', '2027-06-30', 2000), rate('2027-01-01', '2027-04-30', 1000), rate('2027-05-01', '2027-06-30', 900, { priceType: 'AGENCY_DEFAULT' })]
+    expect(referenceRate(rates, 'double', '2027-05-10')?.amountHalalas).toBe(2000)
+    expect(referenceRate(rates, 'double', '2027-06-30')?.amountHalalas).toBe(2000)
+    expect(referenceRate(rates, 'double', '2027-07-01')?.amountHalalas).toBe(3000)
+    expect(referenceRate([rate('2027-07-01', '2027-07-31', 3000)], 'double', '2027-05-10')?.amountHalalas).toBe(3000)
+  })
+
+  it('none for another type or only past rates; per room before per person on the same dates', () => {
+    expect(referenceRate([rate('2027-01-01', '2027-04-30', 1000)], 'double', '2027-05-10')).toBeNull()
+    expect(referenceRate([rate('2027-05-01', '2027-06-30', 2000)], 'quad', '2027-05-10')).toBeNull()
+    expect(referenceRate([rate('2027-05-01', '2027-06-30', 500, { unit: 'PER_PERSON_NIGHT' }), rate('2027-05-01', '2027-06-30', 2000)], 'double', '2027-05-10')?.amountHalalas).toBe(2000)
   })
 })

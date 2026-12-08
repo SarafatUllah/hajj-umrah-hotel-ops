@@ -56,7 +56,7 @@ const save = useMutation({
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="editing ? t('floors.edit') : t('floors.addOne')" :description="t('floors.drawerHelp')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="editing ? t('floors.edit') : t('floors.addOne')" :description="t('floors.drawerHelp')">
     <template #body>
       <UForm ref="formRef" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
@@ -73,5 +73,5 @@ const save = useMutation({
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

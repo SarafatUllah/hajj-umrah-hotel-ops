@@ -1,6 +1,7 @@
 import type { Permission } from '@hajj/contracts/constants/permissions'
-import { BOOKING_RULE_FIELDS, BOOKING_RULE_SCHEMAS, type BookingRuleKind } from '@hajj/contracts/schemas/bookingRules'
-import type { BookingRuleDto } from '@hajj/contracts/types/bookingRules'
+import { BOOKING_RULE_FIELDS, BOOKING_RULE_SCHEMAS, type BookingRuleKind, type RateInput } from '@hajj/contracts/schemas/bookingRules'
+import type { BookingRuleDto, RateDto } from '@hajj/contracts/types/bookingRules'
+import { carveRates } from '../../domain/booking/rateForDates'
 import { rethrowDbError } from '../../errors/dbErrors'
 import { NotFoundError } from '../../errors/domainError'
 import { bookingRepos, tenantRepos } from '../../repositories'
@@ -118,4 +119,51 @@ export async function deleteBookingRule(ctx: AuthContext, hotelId: string, kind:
     await recordAudit(tenantRepos(tx, ctx.scope).audit, ctx.identity.userId, { hotelId: hotel.id, entityType: config.entityType, entityId: ruleId, action: 'BOOKING_RULE_DELETED', before: toRuleDto(current) })
     return { id: ruleId }
   })
+}
+
+/**
+ * A price for some nights (v7 §8): the room type's rates of the same price type and unit keep only their nights
+ * outside these dates (cut short, moved, or split around them; one wholly inside is replaced), then the new rate is
+ * added — so a price for 1–10 January fits inside a price for the whole year without editing it by hand. All or
+ * nothing, each change audited. The rates touched are row-locked; a concurrent new rate on these nights still
+ * loses to the table's exclusion constraint (409 `RANGE_OVERLAP`).
+ */
+export async function setRateForDates(ctx: AuthContext, hotelId: string, input: RateInput): Promise<RateDto> {
+  const config = KINDS.rates
+  const { hotel, scope } = await authorizeHotel(ctx, config.manage, hotelId)
+  return ctx.db.transaction(async (tx) => {
+    const rates = bookingRepos(tx, scope).rates
+    const audit = tenantRepos(tx, ctx.scope).audit
+    const record = (entityId: string, action: 'BOOKING_RULE_CREATED' | 'BOOKING_RULE_UPDATED' | 'BOOKING_RULE_DELETED', before: StoredRule | null, after: StoredRule | null) =>
+      recordAudit(audit, ctx.identity.userId, { hotelId: hotel.id, entityType: config.entityType, entityId, action, before, after })
+
+    const sameKind = (await rates.list()).filter(r => r.roomTypeId === input.roomTypeId && r.priceType === input.priceType && r.unit === input.unit)
+    const carve = carveRates(sameKind, input.startDate, input.endDate)
+    const locked = new Map<string, StoredRule>()
+    for (const id of [...carve.deletes, ...carve.updates.map(u => u.id)].sort()) {
+      const row = await rates.findById(id, { forUpdate: true })
+      if (!row) throw new NotFoundError('BOOKING_RULE_NOT_FOUND')
+      locked.set(id, row as StoredRule)
+    }
+    for (const id of carve.deletes) {
+      await rates.delete(id)
+      await record(id, 'BOOKING_RULE_DELETED', toRuleDto(locked.get(id)!), null)
+    }
+    for (const update of carve.updates) {
+      const updated = (await rates.update(update.id, { startDate: update.startDate, endDate: update.endDate }))!
+      await record(update.id, 'BOOKING_RULE_UPDATED', toRuleDto(locked.get(update.id)!), toRuleDto(updated as StoredRule))
+    }
+    for (const copy of carve.copies) {
+      const source = locked.get(copy.fromId)!
+      const row = await rates.insert({
+        roomTypeId: input.roomTypeId, priceType: input.priceType, unit: input.unit,
+        amountHalalas: source.amountHalalas as number, vatIncluded: source.vatIncluded as boolean,
+        startDate: copy.startDate, endDate: copy.endDate, createdBy: ctx.identity.userId,
+      })
+      await record(row.id, 'BOOKING_RULE_CREATED', null, toRuleDto(row as StoredRule))
+    }
+    const created = await rates.insert({ ...input, createdBy: ctx.identity.userId })
+    await record(created.id, 'BOOKING_RULE_CREATED', null, toRuleDto(created as StoredRule))
+    return (await presentRule(tx, scope, 'rates', created as StoredRule)) as unknown as RateDto
+  }).catch(rethrowDbError)
 }

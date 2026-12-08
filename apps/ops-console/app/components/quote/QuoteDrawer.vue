@@ -63,7 +63,7 @@ const people = (quote: QuoteDto) => (quote.bookingType === 'GROUP'
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(pending)" :open="open" :title="quote ? t('quotes.number', { ref: quote.refNo }) : ''" :description="quote ? (quote.agencyName ?? t('bookings.agency')) : ''" @update:open="value => { if (!value) emit('close') }">
+  <AppSlideover v-bind="heldWhile(pending)" :open="open" :title="quote ? t('quotes.number', { ref: quote.refNo }) : ''" :description="quote ? (quote.agencyName ?? t('bookings.agency')) : ''" @update:open="value => { if (!value) emit('close') }">
     <template #body>
       <div v-if="quote" class="flex flex-col gap-5">
         <HotelStamp v-if="hotel" :hotel="hotel" />
@@ -104,5 +104,5 @@ const people = (quote: QuoteDto) => (quote.bookingType === 'GROUP'
         </template>
       </div>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

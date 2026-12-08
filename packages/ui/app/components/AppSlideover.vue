@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { clampPanelWidth, PANEL_WIDTH_STEP, panelWidthKey } from '../utils/panelWidth'
+
+/**
+ * A side panel (`USlideover`) whose width can be changed: drag its inner edge, or focus the edge and use the arrow
+ * keys (Home/End: narrowest/widest); a double-click puts it back. The width is remembered on this device, per panel
+ * (`resizeKey`, else its title). Full height already, so only the width changes. Everything else is `USlideover`'s:
+ * attributes and slots are passed on as they are.
+ */
+defineOptions({ inheritAttrs: false })
+const props = defineProps<{ resizeKey?: string }>()
+/** Declared here (not passed through) so a caller's `@update:open` knows it gets a boolean. */
+const open = defineModel<boolean>('open', { default: false })
+const attrs = useAttrs()
+const slots = useSlots()
+const { t } = useI18n()
+
+const side = computed(() => (attrs.side as string | undefined) ?? 'right')
+const resizable = computed(() => side.value === 'right' || side.value === 'left')
+const key = computed(() => panelWidthKey(props.resizeKey ?? (attrs.title as string | undefined)))
+const width = ref<number | null>(null)
+
+function readSaved(): void {
+  const saved = key.value ? Number(localStorage.getItem(key.value)) : Number.NaN
+  width.value = Number.isFinite(saved) && saved > 0 ? clampPanelWidth(saved, window.innerWidth) : null
+}
+function remember(value: number | null): void {
+  width.value = value
+  if (!key.value) return
+  if (value === null) localStorage.removeItem(key.value)
+  else localStorage.setItem(key.value, String(Math.round(value)))
+}
+watch(open, (isOpen) => { if (isOpen && import.meta.client) readSaved() }, { immediate: true })
+
+const handle = ref<HTMLElement | null>(null)
+const panel = () => handle.value?.closest<HTMLElement>('[data-slot="content"]') ?? null
+/** The width a pointer at `x` asks for: from the panel's outer edge to the pointer. */
+function widthAt(x: number): number {
+  const rect = panel()?.getBoundingClientRect()
+  if (!rect) return width.value ?? 0
+  return side.value === 'right' ? rect.right - x : x - rect.left
+}
+const dragging = ref(false)
+function startDrag(event: PointerEvent): void {
+  if (event.button !== 0) return
+  event.preventDefault()
+  dragging.value = true
+  handle.value?.setPointerCapture(event.pointerId)
+}
+function drag(event: PointerEvent): void {
+  if (dragging.value) width.value = clampPanelWidth(widthAt(event.clientX), window.innerWidth)
+}
+function endDrag(event: PointerEvent): void {
+  if (!dragging.value) return
+  dragging.value = false
+  handle.value?.releasePointerCapture(event.pointerId)
+  remember(width.value)
+}
+/** Arrows move the edge itself: toward the page widens the panel. */
+function onKey(event: KeyboardEvent): void {
+  const current = width.value ?? panel()?.getBoundingClientRect().width ?? 0
+  const widen = side.value === 'right' ? 'ArrowLeft' : 'ArrowRight'
+  const narrow = side.value === 'right' ? 'ArrowRight' : 'ArrowLeft'
+  const steps: Record<string, number> = { [widen]: current + PANEL_WIDTH_STEP, [narrow]: current - PANEL_WIDTH_STEP, Home: 0, End: Number.POSITIVE_INFINITY }
+  const next = steps[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  remember(clampPanelWidth(next, window.innerWidth))
+}
+
+/** The width as a style on the panel (over its `max-w-*`), only once one was chosen. */
+const content = computed(() => {
+  const given = (attrs.content ?? {}) as Record<string, unknown>
+  if (!resizable.value || width.value === null) return given
+  return { ...given, style: { width: `${width.value}px`, maxWidth: '100vw' } }
+})
+const passed = computed(() => {
+  const { content: _content, ...rest } = attrs
+  return rest
+})
+const otherSlots = computed(() => Object.keys(slots).filter(name => name !== 'body'))
+</script>
+
+<template>
+  <USlideover v-bind="passed" v-model:open="open" :content="content">
+    <template v-for="name in otherSlots" :key="name" #[name]="slotProps">
+      <slot :name="name" v-bind="slotProps ?? {}" />
+    </template>
+    <template v-if="slots.body" #body="slotProps">
+      <div
+        v-if="resizable"
+        ref="handle"
+        role="separator"
+        aria-orientation="vertical"
+        tabindex="0"
+        :aria-label="t('panel.resize')"
+        :aria-valuenow="width ?? undefined"
+        :title="t('panel.resizeHint')"
+        class="group absolute inset-y-0 z-10 hidden w-3 cursor-col-resize touch-none select-none focus:outline-none sm:block"
+        :class="side === 'right' ? '-left-1.5' : '-right-1.5'"
+        @pointerdown="startDrag"
+        @pointermove="drag"
+        @pointerup="endDrag"
+        @pointercancel="endDrag"
+        @dblclick="remember(null)"
+        @keydown="onKey"
+      >
+        <span class="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 transition-colors group-hover:bg-(--primary) group-focus-visible:bg-(--primary)" :class="{ 'bg-(--primary)': dragging }" />
+        <span class="absolute top-1/2 left-1/2 h-10 w-1.5 -translate-1/2 rounded-full bg-(--border) group-hover:bg-(--primary)" aria-hidden="true" />
+      </div>
+      <slot name="body" v-bind="slotProps ?? {}" />
+    </template>
+  </USlideover>
+</template>

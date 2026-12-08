@@ -72,6 +72,7 @@ export function toRoomListItem(refs: RoomDtoRefs): RoomListItem {
   return {
     id: room.id,
     roomNumber: room.roomNumber,
+    priceAdjustmentHalalas: room.priceAdjustmentHalalas,
     floor: { id: floor.id, level: floor.level, label: floor.label },
     roomType: { id: roomType.id, code: roomType.code, name: roomType.name },
     features: room.features as RoomFeature[],

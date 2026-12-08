@@ -78,7 +78,7 @@ const fieldError = computed(() => (save.error.value ? ['ALREADY_EXISTS', 'INVALI
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="room ? t('rooms.editNamed', { room: room.roomNumber }) : t('rooms.addOne')" :description="room ? t('rooms.editHelp') : t('rooms.addOneHelp')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="room ? t('rooms.editNamed', { room: room.roomNumber }) : t('rooms.addOne')" :description="room ? t('rooms.editHelp') : t('rooms.addOneHelp')">
     <template #body>
       <UForm ref="formRef" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
@@ -108,5 +108,5 @@ const fieldError = computed(() => (save.error.value ? ['ALREADY_EXISTS', 'INVALI
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

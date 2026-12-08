@@ -229,11 +229,13 @@ export const bookingPriceLine = pgTable('booking_price_line', {
   unitAmountHalalas: integer('unit_amount_halalas').notNull(),
   amountHalalas: integer('amount_halalas').notNull(),
   vatIncluded: boolean('vat_included').notNull(),
+  /** The rooms' own price difference this line is for (0 = the type's price): rooms of one type may cost differently. */
+  priceAdjustmentHalalas: integer('price_adjustment_halalas').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.organizationId, t.bookingId], foreignColumns: [booking.organizationId, booking.id], name: 'booking_price_line_booking_fk' }),
   foreignKey({ columns: [t.organizationId, t.roomTypeId], foreignColumns: [roomType.organizationId, roomType.id], name: 'booking_price_line_room_type_fk' }),
-  unique('booking_price_line_unique').on(t.organizationId, t.bookingId, t.night, t.kind, t.roomTypeId).nullsNotDistinct(),
+  unique('booking_price_line_unique').on(t.organizationId, t.bookingId, t.night, t.kind, t.roomTypeId, t.priceAdjustmentHalalas).nullsNotDistinct(),
   index('booking_price_line_room_type_idx').on(t.organizationId, t.roomTypeId),
   check('booking_price_line_kind_check', oneOf(t.kind, PRICE_LINE_KINDS)),
   check('booking_price_line_amount_check', sql`${t.quantity} >= 0 and ${t.unitAmountHalalas} >= 0 and ${t.amountHalalas} = ${t.quantity} * ${t.unitAmountHalalas}`),

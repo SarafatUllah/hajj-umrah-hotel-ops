@@ -1,0 +1,5 @@
+ALTER TABLE "booking_price_line" DROP CONSTRAINT "booking_price_line_unique";--> statement-breakpoint
+ALTER TABLE "room" ADD COLUMN "price_adjustment_halalas" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "booking_price_line" ADD COLUMN "price_adjustment_halalas" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "booking_price_line" ADD CONSTRAINT "booking_price_line_unique" UNIQUE NULLS NOT DISTINCT("organization_id","booking_id","night","kind","room_type_id","price_adjustment_halalas");--> statement-breakpoint
+ALTER TABLE "room" ADD CONSTRAINT "room_price_adjustment_check" CHECK ("room"."price_adjustment_halalas" between -1000000 and 1000000);

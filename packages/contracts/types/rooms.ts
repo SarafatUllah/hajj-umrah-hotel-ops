@@ -17,6 +17,8 @@ export interface RoomListItem {
   floor: { id: string, level: number, label: string }
   roomType: { id: string, code: string, name: string }
   features: RoomFeature[]
+  /** The room's own difference from its type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). */
+  priceAdjustmentHalalas: number
   asOf: IsoDate
   inInventory: boolean
   /** `inServiceFrom` = the first version's `validFrom`; `lastNight` = the latest version's `validTo` (`null` = open-ended). */
@@ -38,6 +40,12 @@ export interface RoomDetail extends RoomListItem {
 }
 
 export type RoomListPage = Page<RoomListItem>
+
+/**
+ * What `PUT …/floors/:floorId/rooms` did: rooms created, retyped, given another price, deleted outright (never used)
+ * and retired from today.
+ */
+export interface FloorRoomsResult { created: RoomListItem[], retyped: string[], repriced: string[], deleted: string[], retired: string[] }
 
 export type { BlockPhase }
 

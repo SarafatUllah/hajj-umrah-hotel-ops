@@ -6,7 +6,7 @@ import type { BlockRoom } from '../../../../utils/inventory'
 
 /**
  * One room (§28): its identity and status, tonight's capacity and where it comes from, its capacity over time, its
- * normal capacity history, its seasons, its blocks and its history. Block it (`room.block`), change its capacity
+ * price on each date (`rate.view`), its normal capacity history, its seasons, its blocks and its history. Block it (`room.block`), change its capacity
  * (`capacity.manage`), edit it, retire it or return it to inventory (`room.manage`).
  */
 definePageMeta({ middleware: 'auth' })
@@ -36,7 +36,7 @@ const activity = useApiQuery(
   () => api<AuditPageDto>(`/hotels/${hotelId.value}/audit-log`, { query: { entityType: 'room', entityId: roomId.value, limit: 10 } }),
   { enabled: seesHistory },
 )
-const can = (permission: 'room.block' | 'capacity.manage' | 'room.manage') => ready.value && access.value.canInHotel(permission, hotelId.value)
+const can = (permission: 'room.block' | 'capacity.manage' | 'room.manage' | 'rate.view' | 'rate.manage') => ready.value && access.value.canInHotel(permission, hotelId.value)
 const liveBlocks = computed(() => (blocks.data.value?.items ?? []).filter(b => b.phase === 'RUNNING' || b.phase === 'UPCOMING'))
 const pastBlocks = computed(() => (blocks.data.value?.items ?? []).filter(b => b.phase !== 'RUNNING' && b.phase !== 'UPCOMING'))
 // The first night out of inventory: still ahead (scheduled) or already reached (retired).
@@ -93,7 +93,8 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
         <span class="text-small text-(--fg-muted)">{{ t('rooms.nextChange') }}: <NextChange :change="room.data.value.nextChange" /></span>
       </section>
 
-      <CapacityTimeline :hotel-id="hotelId" :room-id="roomId" :today="today" />
+      <CapacityCalendar :hotel-id="hotelId" :room-id="roomId" :today="today" />
+      <RoomPricePanel v-if="hotel && can('rate.view')" :hotel="hotel" :room="room.data.value" :can-edit="can('rate.manage') && !isInactive" @changed="changed" />
 
       <div class="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="normal-heading" class="surface-panel flex flex-col gap-3 p-5">

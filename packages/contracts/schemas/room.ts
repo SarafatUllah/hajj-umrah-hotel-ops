@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAX_BEDS_PER_ROOM, MAX_BULK_ROOMS, MAX_ROOMS_PER_PAGE, ROOM_FEATURES } from '../constants/inventory'
+import { MAX_ROOM_PRICE_ADJUSTMENT_HALALAS } from '../constants/pricing'
 import { clearableText, isoDate, optionalText, pagination, safeText, uuid } from './common'
 
 /**
@@ -89,22 +90,44 @@ const bulkRangeSchema = z.object({
   pad: z.number().int().min(0).max(10).optional(),
 }).strict()
 
+/** A room's own difference from its type's price, in halalas (±; 0 = the type's price). */
+const priceAdjustment = z.number().int().min(-MAX_ROOM_PRICE_ADJUSTMENT_HALALAS).max(MAX_ROOM_PRICE_ADJUSTMENT_HALALAS)
+
+/** One room of a bulk creation that names each room's own type (`rooms`): its number, its room type, its own price. */
+const bulkRoomSchema = z.object({ number: rawRoomNumber, roomTypeId: uuid, priceAdjustmentHalalas: priceAdjustment.optional() }).strict()
+
+/**
+ * Add rooms in bulk, all or nothing. Exactly one of: `numbers` or `range` (every room of `roomTypeId`, optionally
+ * with its own beds and Haji), or `rooms` (each room with its own type, taking that type's beds and Haji).
+ */
 export const bulkCreateRoomsSchema = z.object({
   floorId: uuid,
-  roomTypeId: uuid,
+  roomTypeId: uuid.optional(),
   inServiceFrom: isoDate,
   numbers: z.array(rawRoomNumber).min(1).max(MAX_BULK_ROOMS).optional(),
   range: bulkRangeSchema.optional(),
+  rooms: z.array(bulkRoomSchema).min(1).max(MAX_BULK_ROOMS).optional(),
   physicalBeds: physicalBedsValue.optional(),
   doubleBeds: doubleBedsValue,
   sellableCapacity: capacityValue.optional(),
 }).strict().superRefine((body, ctx) => {
-  const hasNumbers = body.numbers !== undefined
-  const hasRange = body.range !== undefined
-  if (hasNumbers === hasRange) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Exactly one of "numbers" or "range" must be provided' })
+  const given = [body.numbers, body.range, body.rooms].filter(value => value !== undefined).length
+  if (given !== 1) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Exactly one of "numbers", "range" or "rooms" must be provided' })
     return
   }
+  if (body.rooms) {
+    // Each room takes its own type's beds and Haji; one type for all, or one capacity for all, would contradict them.
+    for (const key of ['roomTypeId', 'physicalBeds', 'doubleBeds', 'sellableCapacity'] as const) {
+      if (body[key] !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `"${key}" is not allowed with "rooms": each room takes its own type's` })
+    }
+    return
+  }
+  if (body.roomTypeId === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['roomTypeId'], message: '"roomTypeId" is required with "numbers" or "range"' })
+    return
+  }
+  const hasRange = body.range !== undefined
   if (hasRange) {
     const { from, to } = body.range!
     if (to < from) {
@@ -119,6 +142,37 @@ export const bulkCreateRoomsSchema = z.object({
 })
 
 export type BulkCreateRoomsInput = z.infer<typeof bulkCreateRoomsSchema>
+
+/**
+ * A floor's rooms in one go (`PUT …/floors/:floorId/rooms`), all or nothing: `add` new rooms (each with its type,
+ * from `inServiceFrom`), `retype` existing ones (each takes the new type's beds and Haji from today) and `remove`
+ * existing ones (deleted if never used, else out of inventory from today), and give rooms their own `prices` (a
+ * difference from the type's price). At least one of them; a room retyped or removed once, priced once.
+ */
+export const updateFloorRoomsSchema = z.object({
+  inServiceFrom: isoDate.optional(),
+  add: z.array(bulkRoomSchema).max(MAX_BULK_ROOMS).optional(),
+  retype: z.array(z.object({ roomId: uuid, roomTypeId: uuid }).strict()).max(MAX_BULK_ROOMS).optional(),
+  remove: z.array(uuid).max(MAX_BULK_ROOMS).optional(),
+  prices: z.array(z.object({ roomId: uuid, priceAdjustmentHalalas: priceAdjustment }).strict()).max(MAX_BULK_ROOMS).optional(),
+}).strict().superRefine((body, ctx) => {
+  if (!body.add?.length && !body.retype?.length && !body.remove?.length && !body.prices?.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Nothing to change: give "add", "retype", "remove" or "prices"' })
+  }
+  if (body.add?.length && body.inServiceFrom === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['inServiceFrom'], message: '"inServiceFrom" is required with "add"' })
+  }
+  const roomIds = [...(body.retype?.map(r => r.roomId) ?? []), ...(body.remove ?? [])]
+  if (new Set(roomIds).size !== roomIds.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['retype'], message: 'A room may be retyped or removed only once' })
+  }
+  const priced = body.prices?.map(p => p.roomId) ?? []
+  if (new Set(priced).size !== priced.length || priced.some(id => body.remove?.includes(id))) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['prices'], message: 'A room may be priced only once, and not when removed' })
+  }
+})
+
+export type UpdateFloorRoomsInput = z.infer<typeof updateFloorRoomsSchema>
 
 /** Query-string flag: only the literal strings `'true'`/`'false'` are accepted — never a loosely-truthy coercion. */
 const inventoryFilter = z.enum(['IN', 'OUT', 'ALL']).optional()

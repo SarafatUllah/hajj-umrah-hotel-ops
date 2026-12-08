@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { organizationColumn as orgCol, timestampColumns as stamps } from './columns'
+import { MAX_ROOM_PRICE_ADJUSTMENT_HALALAS } from '@hajj/contracts/constants/pricing'
 import { hotel } from './hotel'
 
 export const floor = pgTable('floor', {
@@ -56,6 +57,11 @@ export const room = pgTable('room', {
   roomNumber: text('room_number').notNull(),
   features: text('features').array().notNull().default(sql`'{}'::text[]`),
   notes: text('notes'),
+  /**
+   * This room's difference from its room type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). Added
+   * to every rate of the type (each season, public and agency default, per person or per room); never to a quote.
+   */
+  priceAdjustmentHalalas: integer('price_adjustment_halalas').notNull().default(0),
   ...stamps(),
 }, t => [
   unique('room_org_hotel_id_unique').on(t.organizationId, t.hotelId, t.id),
@@ -66,6 +72,7 @@ export const room = pgTable('room', {
   index('room_hotel_floor_idx').on(t.organizationId, t.hotelId, t.floorId),
   index('room_type_idx').on(t.organizationId, t.roomTypeId),
   check('room_number_check', sql`char_length(btrim(${t.roomNumber})) between 1 and 20`),
+  check('room_price_adjustment_check', sql`${t.priceAdjustmentHalalas} between ${sql.raw(String(-MAX_ROOM_PRICE_ADJUSTMENT_HALALAS))} and ${sql.raw(String(MAX_ROOM_PRICE_ADJUSTMENT_HALALAS))}`),
 ])
 
 /**

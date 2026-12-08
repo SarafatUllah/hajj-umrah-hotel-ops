@@ -23,6 +23,8 @@ export interface HotelRoom {
   roomNumber: string
   roomTypeId: string
   floorLevel: number
+  /** The room's own difference from its type's price (halalas, ±). */
+  priceAdjustmentHalalas: number
   calendar: RoomCalendarInput
 }
 
@@ -35,6 +37,8 @@ export interface StayRoom {
   roomNumber: string
   roomTypeId: string
   floorLevel: number
+  /** The room's own difference from its type's price (halalas, ±). */
+  priceAdjustmentHalalas: number
   /** Sellable on every night (in inventory, no sale-blocking block). */
   sellable: boolean
   /** Usable seats: the smallest sellable capacity of any night (0 when not sellable). */
@@ -54,7 +58,7 @@ const overlaps = (claim: StayClaim, night: IsoDate) => claim.checkIn <= night &&
 function describeRoom(room: HotelRoom, stay: Stay, claims: readonly StayClaim[], seats: ReadonlyMap<string, number>, rule: ExtraBedRule | undefined, options: CalendarOptions): StayRoom {
   const segments = buildRoomSegments(room.calendar, stayNights(stay), options)
   const sellable = segments.length > 0 && segments.every(s => s.sellable && s.sellableCapacity !== null)
-  const base = { id: room.id, roomNumber: room.roomNumber, roomTypeId: room.roomTypeId, floorLevel: room.floorLevel, claims }
+  const base = { id: room.id, roomNumber: room.roomNumber, roomTypeId: room.roomTypeId, floorLevel: room.floorLevel, priceAdjustmentHalalas: room.priceAdjustmentHalalas, claims }
   if (!sellable) return { ...base, sellable, capacity: 0, freeSeats: 0, extraBedSpace: 0 }
 
   let capacity = Infinity

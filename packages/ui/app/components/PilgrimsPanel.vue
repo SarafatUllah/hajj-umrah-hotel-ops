@@ -89,7 +89,7 @@ const save = useMutation({
         </tr>
       </tbody>
     </table>
-    <USlideover :open="!!editing" :title="editing ? slotLabel(editing, t) : ''" :description="t('guest.editHelp')" @update:open="value => { if (!value) editing = null }">
+    <AppSlideover :open="!!editing" :title="editing ? slotLabel(editing, t) : ''" :description="t('guest.editHelp')" @update:open="value => { if (!value) editing = null }">
       <template #body>
         <UForm :state="details" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
           <GuestFields v-model="details" />
@@ -97,6 +97,6 @@ const save = useMutation({
           <UButton type="submit" :loading="save.isPending.value" class="self-start">{{ t('common.save') }}</UButton>
         </UForm>
       </template>
-    </USlideover>
+    </AppSlideover>
   </div>
 </template>

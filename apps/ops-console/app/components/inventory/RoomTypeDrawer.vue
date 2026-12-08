@@ -49,7 +49,7 @@ const save = useMutation({
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="roomType ? t('roomTypes.edit', { name: roomType.name }) : t('roomTypes.add')" :description="t('roomTypes.shared')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="roomType ? t('roomTypes.edit', { name: roomType.name }) : t('roomTypes.add')" :description="t('roomTypes.shared')">
     <template #body>
       <UForm ref="formRef" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <UFormField :label="t('roomTypes.name')" name="name" required><UInput v-model="form.name" class="w-full" /></UFormField>
@@ -80,5 +80,5 @@ const save = useMutation({
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

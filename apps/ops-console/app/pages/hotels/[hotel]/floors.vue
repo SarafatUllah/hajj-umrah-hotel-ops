@@ -11,6 +11,7 @@ import { levelName } from '../../../utils/floors'
  */
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
+const floorRoomsSaved = useFloorRoomsSaved()
 const api = useApi()
 const notify = useNotify()
 const hotelRefresh = useHotelRefresh()
@@ -88,7 +89,7 @@ const setActive = useMutation({
             <td class="px-4 py-3"><UBadge :color="floor.isActive ? 'success' : 'neutral'" variant="soft" :icon="floor.isActive ? 'i-lucide-circle-check' : 'i-lucide-circle-pause'">{{ floor.isActive ? t('floors.active') : t('floors.inactive') }}</UBadge></td>
             <td v-if="canManage" class="px-4 py-3 text-end">
               <div class="flex justify-end gap-1">
-                <UButton v-if="floor.isActive" size="sm" color="neutral" variant="outline" icon="i-lucide-plus" :disabled="isInactive" :aria-label="t('floors.addRoomsNamed', { label: floor.label })" @click="addRooms(floor)">{{ t('rooms.addMany') }}</UButton>
+                <UButton v-if="floor.isActive" size="sm" color="neutral" variant="outline" :disabled="isInactive" :icon="floor.roomCount ? 'i-lucide-list-plus' : 'i-lucide-plus'" :aria-label="floor.roomCount ? t('floors.updateRoomsNamed', { label: floor.label }) : t('floors.addRoomsNamed', { label: floor.label })" @click="addRooms(floor)">{{ floor.roomCount ? t('rooms.updateMany') : t('rooms.addMany') }}</UButton>
                 <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :disabled="isInactive" :aria-label="t('floors.editNamed', { label: floor.label })" @click="openOne(floor)" />
                 <UButton v-if="floor.isActive" size="sm" color="neutral" variant="ghost" :disabled="isInactive" :aria-label="t('floors.deactivateNamed', { label: floor.label })" @click="deactivating = floor">{{ t('floors.deactivate') }}</UButton>
                 <UButton v-else size="sm" color="neutral" variant="ghost" :disabled="isInactive" :loading="setActive.isPending.value" :aria-label="t('floors.activateNamed', { label: floor.label })" @click="setActive.mutate({ floor, active: true })">{{ t('floors.activate') }}</UButton>
@@ -101,7 +102,7 @@ const setActive = useMutation({
 
     <template v-if="hotel">
       <FloorDrawer :open="drawer === 'one'" :hotel="hotel" :floor="editing" @update:open="value => { if (!value) drawer = null }" @saved="floor => saved(t('floors.saved', { label: floor.label }))" />
-      <BulkRoomsDrawer :open="drawer === 'rooms'" :hotel="hotel" :floor-id="roomsFloor?.id" @update:open="value => { if (!value) drawer = null }" @saved="created => saved(t('rooms.created', { count: created.length }, created.length))" />
+      <BulkRoomsDrawer :open="drawer === 'rooms'" :hotel="hotel" :floor-id="roomsFloor?.id" @update:open="value => { if (!value) drawer = null }" @saved="result => saved(floorRoomsSaved(result))" />
       <BulkFloorsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="created => saved(t('floors.created', created.length))" />
       <ConfirmDialog
         :open="!!deactivating"

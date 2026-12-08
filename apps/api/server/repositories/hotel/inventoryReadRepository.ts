@@ -81,6 +81,8 @@ export interface InventoryRoomInput extends RoomCalendarInput {
   roomNumber: string
   floorId: string
   roomTypeId: string
+  /** The room's own difference from its type's price (read when the rooms are loaded here, not passed in). */
+  priceAdjustmentHalalas?: number
 }
 
 /**
@@ -197,7 +199,7 @@ export class InventoryReadRepository {
       opts.rooms
         ? Promise.resolve(opts.rooms)
         : this.db
-            .select({ id: room.id, roomNumber: room.roomNumber, floorId: room.floorId, roomTypeId: room.roomTypeId })
+            .select({ id: room.id, roomNumber: room.roomNumber, floorId: room.floorId, roomTypeId: room.roomTypeId, priceAdjustmentHalalas: room.priceAdjustmentHalalas })
             .from(room)
             .where(this.q.cond(room, onlyRooms(room.id)))
             .orderBy(sql`length(${room.roomNumber})`, asc(room.roomNumber), asc(room.id)),
@@ -236,7 +238,8 @@ export class InventoryReadRepository {
 
     const byRoom = new Map<string, InventoryRoomInput>()
     for (const r of roomRows) {
-      byRoom.set(r.id, { roomId: r.id, roomNumber: r.roomNumber, floorId: r.floorId, roomTypeId: r.roomTypeId, versions: [], overrides: [], blocks: [] })
+      const adjustment = 'priceAdjustmentHalalas' in r && typeof r.priceAdjustmentHalalas === 'number' ? r.priceAdjustmentHalalas : undefined
+      byRoom.set(r.id, { roomId: r.id, roomNumber: r.roomNumber, floorId: r.floorId, roomTypeId: r.roomTypeId, ...(adjustment === undefined ? {} : { priceAdjustmentHalalas: adjustment }), versions: [], overrides: [], blocks: [] })
     }
     // The four statements are not one snapshot: a row whose room is absent from the room query (a
     // concurrent write between statements) is dropped rather than creating a room out of nowhere.

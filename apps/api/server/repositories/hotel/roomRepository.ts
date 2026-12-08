@@ -124,6 +124,7 @@ export class RoomRepository {
         roomNumber: room.roomNumber,
         features: room.features,
         notes: room.notes,
+        priceAdjustmentHalalas: room.priceAdjustmentHalalas,
         createdAt: room.createdAt,
         updatedAt: room.updatedAt,
       })
@@ -137,6 +138,11 @@ export class RoomRepository {
     const [totalRow] = await this.db.select({ value: count() }).from(room).where(where)
 
     return { rows, total: Number(totalRow?.value ?? 0) }
+  }
+
+  /** Deletes a room row; a reference from a booking, task, override or block fails with 23503. */
+  async delete(id: string): Promise<void> {
+    await this.q.delete(room, eq(room.id, id))
   }
 
   async update(id: string, patch: RoomPatch): Promise<void> {

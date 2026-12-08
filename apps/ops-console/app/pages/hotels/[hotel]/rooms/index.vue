@@ -9,6 +9,7 @@ import type { BlockRoom } from '../../../../utils/inventory'
  */
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
+const floorRoomsSaved = useFloorRoomsSaved()
 const router = useRouter()
 const { queryOf, setQuery, searchOf, pageOf } = useUrlQuery()
 const api = useApi()
@@ -154,7 +155,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
     <UPagination v-if="(rooms.data.value?.total ?? 0) > PAGE_SIZE" v-model:page="page" :total="rooms.data.value!.total" :items-per-page="PAGE_SIZE" class="self-center" />
 
     <template v-if="hotel">
-      <BulkRoomsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="created => changed(t('rooms.created', { count: created.length }, created.length))" />
+      <BulkRoomsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="result => changed(floorRoomsSaved(result))" />
       <RoomDrawer :open="drawer === 'one'" :hotel="hotel" :room="null" @update:open="value => { if (!value) drawer = null }" @saved="room => changed(t('rooms.savedNamed', { room: room.roomNumber }))" />
       <BlockDrawer :open="drawer === 'block'" :hotel="hotel" :rooms="blockRooms" @update:open="value => { if (!value) drawer = null }" @saved="blocks => changed(t('blocks.saved', { count: blocks.length }, blocks.length))" />
     </template>

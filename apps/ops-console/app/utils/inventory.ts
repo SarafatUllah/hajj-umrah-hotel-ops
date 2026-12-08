@@ -1,39 +1,72 @@
 import type { CapacityTimelineResult } from '@hajj/contracts/types/inventory'
 import { MAX_BULK_ROOMS } from '@hajj/contracts/constants/inventory'
 import { addDays, rangeLength, toEpochDay } from '@hajj/contracts/utils/dates'
-import { normalizeRoomNumber, roomNumbersOfRange } from '@hajj/contracts/utils/roomNumber'
+import { normalizeRoomNumber } from '@hajj/contracts/utils/roomNumber'
 
 /** A change in capacity as shown: always signed (+2, −1 reads as −1, 0 as 0). */
 export function signed(value: number): string {
   return value > 0 ? `+${value}` : String(value)
 }
 
-/** The numbering of a bulk room creation as the form holds it: a range, or a pasted list (one per line). */
-export interface RoomNumbering { mode: 'range' | 'list', prefix: string, from: number, to: number, pad: number, list: string }
+/**
+ * The numbers of `count` rooms counted up from `first`, keeping its prefix and its digits' width ("401" → 401, 402 …;
+ * "A-09" → A-09, A-10 …; a number without trailing digits gets them: "G" → G1, G2 …). Count capped at MAX_BULK_ROOMS.
+ */
+export function roomNumbersFrom(first: string, count: number): string[] {
+  const size = Math.max(0, Math.min(Math.trunc(count) || 0, MAX_BULK_ROOMS))
+  const trimmed = first.trim()
+  const match = /^(.*?)(\d+)$/.exec(trimmed)
+  const prefix = match ? match[1]! : trimmed
+  const start = match ? Number(match[2]) : 1
+  const width = match ? match[2]!.length : 0
+  return Array.from({ length: size }, (_, i) => `${prefix}${String(start + i).padStart(width, '0')}`)
+}
 
 /**
- * The numbers a bulk creation would add, normalized as the API will store them, the problems to fix first, and how
- * many were asked for (`requested` above `MAX_BULK_ROOMS`: nothing is built — a mistyped range must not hang the page).
+ * The first number to suggest for new rooms on a floor: the floor's hundreds (level 4 → 401), after the rooms it
+ * has already (three rooms → 404). A ground floor or below counts from 1. Only a suggestion: it stays editable.
  */
-export interface RoomNumberPreview { numbers: string[], invalid: string[], duplicates: string[], requested: number }
+export function suggestedFirstRoomNumber(level: number, roomsOnFloor: number): string {
+  return String(Math.max(0, level) * 100 + Math.max(0, roomsOnFloor) + 1)
+}
 
-export function roomNumberPreview(numbering: RoomNumbering): RoomNumberPreview {
-  const lines = numbering.mode === 'list' ? numbering.list.split('\n').map(line => line.trim()).filter(Boolean) : []
-  const requested = numbering.mode === 'range' ? Math.max(0, numbering.to - numbering.from + 1) : lines.length
-  if (requested > MAX_BULK_ROOMS) return { numbers: [], invalid: [], duplicates: [], requested }
-  const raw = numbering.mode === 'range'
-    ? roomNumbersOfRange({ prefix: numbering.prefix || undefined, from: numbering.from, to: numbering.to, pad: numbering.pad || undefined })
-    : lines
-  const seen = new Set<string>()
-  const invalid: string[] = []
-  const duplicates = new Set<string>()
-  for (const entry of raw) {
-    const normalized = normalizeRoomNumber(entry)
-    if (!normalized) invalid.push(entry)
-    else if (seen.has(normalized)) duplicates.add(normalized)
-    else seen.add(normalized)
+/**
+ * The number after a floor's highest room ("201" … "210" → "211"; "A-09" → "A-10"), so new rooms continue the floor's
+ * numbering. Rooms of any lifecycle count (a retired room's number is never reused). `null` when no number ends in digits.
+ */
+export function nextRoomNumber(numbers: readonly string[]): string | null {
+  let best: { prefix: string, value: number, width: number } | null = null
+  for (const number of numbers) {
+    const match = /^(.*?)(\d+)$/.exec(number.trim())
+    if (!match) continue
+    const value = Number(match[2])
+    if (!best || value > best.value) best = { prefix: match[1]!, value, width: match[2]!.length }
   }
-  return { numbers: [...seen], invalid, duplicates: [...duplicates], requested }
+  return best ? `${best.prefix}${String(best.value + 1).padStart(best.width, '0')}` : null
+}
+
+/** The rows of a bulk creation that need fixing before it is sent: numbers that are not valid, and numbers repeated. */
+export interface RoomRowProblems { invalid: Set<number>, repeated: Set<number> }
+
+export function roomRowProblems(numbers: readonly string[]): RoomRowProblems {
+  const invalid = new Set<number>()
+  const repeated = new Set<number>()
+  const firstIndex = new Map<string, number>()
+  numbers.forEach((raw, index) => {
+    const normalized = normalizeRoomNumber(raw)
+    if (!normalized) {
+      invalid.add(index)
+      return
+    }
+    const earlier = firstIndex.get(normalized)
+    if (earlier === undefined) {
+      firstIndex.set(normalized, index)
+      return
+    }
+    repeated.add(earlier)
+    repeated.add(index)
+  })
+  return { invalid, repeated }
 }
 
 /** A bed count's layout when some beds are double (`null` when all are single: the count says it all). */
@@ -46,23 +79,25 @@ export function hajiForBeds(singles: number, doubles: number): number {
   return singles + 2 * doubles
 }
 
-/** The capacity timeline shows twelve whole months at a time, from the month before today's. */
-export const TIMELINE_MONTHS = 12
-const TIMELINE_LEAD_MONTHS = 1
+/** The capacity calendar shows six whole months at a time, starting with today's month. */
+export const TIMELINE_MONTHS = 6
 
 /**
- * The capacity timeline's view (§29): twelve whole months, `step` views after the first (negative: before it), so
- * Earlier and Later move a whole view and two views never overlap. The first starts the month before today's.
+ * The capacity calendar's view (§29): six whole months, `step` views after the first (negative: before it), so
+ * Earlier and Later move a whole view and two views never overlap. The first starts with today's month.
  */
 export function timelineWindow(today: string, step: number): { from: string, to: string } {
-  const month = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 - TIMELINE_LEAD_MONTHS + step * TIMELINE_MONTHS
+  const month = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 + step * TIMELINE_MONTHS
   const firstOf = (index: number) => `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}-01`
   return { from: firstOf(month), to: addDays(firstOf(month + TIMELINE_MONTHS), -1) }
 }
 
-/** One part of a room's capacity timeline: its normal capacity, a season's, or nights out of inventory. */
+/**
+ * One part of a room's capacity timeline: its normal capacity, a season's, nights out of inventory (`GAP`), or the
+ * nights before the room was first in inventory (`NOT_OPEN`: it did not exist yet, nothing was taken out).
+ */
 export interface TimelinePart {
-  kind: 'NORMAL' | 'SEASON' | 'GAP'
+  kind: 'NORMAL' | 'SEASON' | 'GAP' | 'NOT_OPEN'
   from: string
   to: string
   nights: number
@@ -100,8 +135,10 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
   const lastIndex = result.segments.length - 1
   for (const [index, segment] of result.segments.entries()) {
     if (toEpochDay(segment.from) > toEpochDay(cursor)) {
-      // Before the first segment, out of inventory for as long as the window can tell: "until" its last night.
-      parts.push(part('GAP', cursor, addDays(segment.from, -1), index === 0 ? { startsOn: null } : {}))
+      // Before the first segment, out of inventory for as long as the window can tell: "until" its last night; before
+      // the room's first night ever, not open yet.
+      const notOpen = index === 0 && result.extent !== null && segment.from === result.extent.firstFrom
+      parts.push(part(notOpen ? 'NOT_OPEN' : 'GAP', cursor, addDays(segment.from, -1), index === 0 ? { startsOn: null } : {}))
       previous = null
     }
     const values = {
@@ -123,5 +160,28 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
   return parts
 }
 
+/** Each night of the parts, with the part it belongs to (the calendar's days). */
+export function partsByNight(parts: readonly TimelinePart[]): Map<string, TimelinePart> {
+  const nights = new Map<string, TimelinePart>()
+  for (const part of parts) {
+    for (let night = part.from; night <= part.to; night = addDays(night, 1)) nights.set(night, part)
+  }
+  return nights
+}
+
 /** A room a block is for, with its Haji capacity when known (the block drawer's "up to" impact figure). */
 export interface BlockRoom { id: string, roomNumber: string, haji: number | null }
+
+/** What a room's own price is read against: a room type's public rate, its price and unit. */
+export interface ReferenceRate { amountHalalas: number, unit: 'PER_PERSON_NIGHT' | 'PER_ROOM_NIGHT' }
+
+/**
+ * The rate a room type's rooms are priced against on the floor form: its public rate for `today`, else the next
+ * one to start (per room before per person on the same dates); null when it has none now or later.
+ */
+export function referenceRate<R extends ReferenceRate & { roomTypeId: string, priceType: string, startDate: string, endDate: string }>(rates: readonly R[], roomTypeId: string, today: string): R | null {
+  const candidates = rates
+    .filter(rate => rate.roomTypeId === roomTypeId && rate.priceType === 'PUBLIC' && rate.endDate >= today)
+    .sort((a, b) => Number(b.startDate <= today) - Number(a.startDate <= today) || a.startDate.localeCompare(b.startDate) || (a.unit === 'PER_ROOM_NIGHT' ? -1 : 1) - (b.unit === 'PER_ROOM_NIGHT' ? -1 : 1))
+  return candidates[0] ?? null
+}

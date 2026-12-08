@@ -35,6 +35,12 @@ export class CapacityPeriodRepository {
     return row ?? null
   }
 
+  /** The period on exactly these dates, if any (several may share them: the oldest). `forUpdate` row-locks it. */
+  async findByDates(startDate: IsoDate, endDate: IsoDate, options: { forUpdate?: boolean } = {}): Promise<CapacityPeriodRow | null> {
+    const [row] = await this.q.select(capacityPeriod, and(eq(capacityPeriod.startDate, startDate), eq(capacityPeriod.endDate, endDate)), { limit: 1, orderBy: [asc(capacityPeriod.createdAt)], forUpdate: options.forUpdate })
+    return row ?? null
+  }
+
   /** `includePast=false` (default) excludes periods that have already ended as of `today`; ordered by start date. */
   async list(options: { includePast?: boolean, today: IsoDate }): Promise<CapacityPeriodRow[]> {
     const where = options.includePast ? undefined : gte(capacityPeriod.endDate, options.today)

@@ -11,8 +11,9 @@ import { typedHalalas, typedNumber } from './forms'
 export const EVERY_AGENCY = 'EVERY_AGENCY'
 
 export interface RateForm { roomTypeId: string, priceType: PriceType, unit: PriceUnit, startDate: string, endDate: string, riyals: number | null | undefined, vatIncluded: boolean }
-export function rateFormOf(rate: RateDto | null, today: string): RateForm {
-  if (!rate) return { roomTypeId: '', priceType: 'PUBLIC', unit: 'PER_PERSON_NIGHT', startDate: today, endDate: '', riyals: undefined, vatIncluded: true }
+/** A new rate's form starts on `today`, for `roomTypeId` when one is given (a price added for a known room type). */
+export function rateFormOf(rate: RateDto | null, today: string, roomTypeId = ''): RateForm {
+  if (!rate) return { roomTypeId, priceType: 'PUBLIC', unit: 'PER_PERSON_NIGHT', startDate: today, endDate: '', riyals: undefined, vatIncluded: true }
   return { roomTypeId: rate.roomTypeId, priceType: rate.priceType, unit: rate.unit, startDate: rate.startDate, endDate: rate.endDate, riyals: toRiyals(rate.amountHalalas), vatIncluded: rate.vatIncluded }
 }
 export function rateRequestOf(form: RateForm): Partial<RateInput> {

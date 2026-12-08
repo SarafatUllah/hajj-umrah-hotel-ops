@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm'
+import { asc, eq, gte, inArray, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '@hajj/db/client'
 import { roomBaseConfig } from '@hajj/db/schema'
 import type { HotelScope } from '../../security/scope'
@@ -48,5 +48,20 @@ export class RoomBaseConfigRepository {
   /** Closes the currently-open version at `validTo` — the ONLY field a base-config row is ever updated on. */
   async closeVersion(id: string, validTo: IsoDate): Promise<void> {
     await this.q.update(roomBaseConfig, { validTo }, eq(roomBaseConfig.id, id))
+  }
+
+  /**
+   * Corrects the capacity of an open version that starts `today` or later — a room being set up, with no
+   * past night to keep. The guard is in the WHERE itself: a version that has started, or was closed, is
+   * never touched (returns false, and the caller changes it from a later date instead).
+   */
+  async correctUnstarted(id: string, today: IsoDate, values: { physicalBeds: number, doubleBeds: number, sellableCapacity: number, origin: string }): Promise<boolean> {
+    const rows = await this.q.update(roomBaseConfig, values, eq(roomBaseConfig.id, id), gte(roomBaseConfig.validFrom, today), isNull(roomBaseConfig.validTo)).returning({ id: roomBaseConfig.id })
+    return rows.length === 1
+  }
+
+  /** Deletes every version of a room (only for a room being deleted outright, never used). */
+  async deleteForRoom(roomId: string): Promise<void> {
+    await this.q.delete(roomBaseConfig, eq(roomBaseConfig.roomId, roomId))
   }
 }

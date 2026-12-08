@@ -7,14 +7,16 @@ import { rateFormOf, rateRequestOf } from '../../utils/bookingRules'
 
 /**
  * A rate (v7 §8, §15): a room type's public price, or the default price for every approved agency (when no quote
- * applies), per person or per room and night, over an inclusive season, VAT included or not. `rate` edits one.
+ * applies), per person or per room and night, over an inclusive season, VAT included or not. `rate` edits one;
+ * a new one starts with `defaultRoomTypeId` chosen, when given. `title`, `description` and `saveLabel` replace the usual ones (a
+ * price for some dates, from a room's page).
  */
-const props = defineProps<{ hotel: HotelSummary, rate: RateDto | null, roomTypes: Array<{ value: string, label: string }>, pending: boolean, error: unknown }>()
+const props = defineProps<{ hotel: HotelSummary, rate: RateDto | null, roomTypes: Array<{ value: string, label: string }>, pending: boolean, error: unknown, defaultRoomTypeId?: string, title?: string, description?: string, saveLabel?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ submit: [body: Record<string, unknown>] }>()
 const { t } = useI18n()
 const form = ref(rateFormOf(null, props.hotel.today))
-watch(open, (isOpen) => { if (isOpen) form.value = rateFormOf(props.rate, props.hotel.today) })
+watch(open, (isOpen) => { if (isOpen) form.value = rateFormOf(props.rate, props.hotel.today, props.defaultRoomTypeId) })
 const validate = validateWith(rateSchema, key => t(key), rateRequestOf)
 const types = computed(() => PRICE_TYPES.map(value => ({ value, label: t(`rules.priceType.${value}`), description: t(`rules.priceTypeHelp.${value}`) })))
 const units = computed(() => PRICE_UNITS.map(value => ({ value, label: t(`booking.priceUnit.${value}`) })))
@@ -25,10 +27,11 @@ const units = computed(() => PRICE_UNITS.map(value => ({ value, label: t(`bookin
     v-model:open="open"
     kind="rates"
     :hotel="hotel"
-    :title="rate ? t('rules.rates.edit') : t('rules.rates.add')"
+    :title="title ?? (rate ? t('rules.rates.edit') : t('rules.rates.add'))"
+    :description="description"
     :state="form"
     :validate="validate"
-    :save-label="rate ? t('rules.save') : t('rules.rates.add')"
+    :save-label="saveLabel ?? (rate ? t('rules.save') : t('rules.rates.add'))"
     :pending="pending"
     :error="error"
     @submit="emit('submit', rateRequestOf(form))"

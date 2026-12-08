@@ -973,6 +973,52 @@ export const ISOLATION_REGISTRY: Record<string, AnyCase | AnyCase[]> = {
     expect: 'empty',
   }),
 
+  // Floor rooms update: a version not started yet corrected in place, and a never-used room deleted outright.
+  'RoomBaseConfigRepository.correctUnstarted': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const floorRow = await makeFloor(db, trustedHotelScope(orgA, hotelRow.id))
+      const roomTypeRow = await makeRoomType(db, orgA)
+      const { baseVersion } = await makeRoomWithVersion(db, trustedHotelScope(orgA, hotelRow.id), floorRow.id, roomTypeRow.id, {}, { validFrom: '2099-01-01', validTo: null })
+      return { hotelId: hotelRow.id, versionId: baseVersion.id }
+    },
+    act: async (db, scope, ids) => {
+      await new RoomBaseConfigRepository(db, trustedHotelScope(scope, ids.hotelId)).correctUnstarted(ids.versionId, '2025-01-01', { physicalBeds: 9, doubleBeds: 0, sellableCapacity: 9, origin: 'MANUAL' })
+      return db.select().from(roomBaseConfig).where(and(eq(roomBaseConfig.id, ids.versionId), eq(roomBaseConfig.physicalBeds, 9)))
+    },
+    expect: 'empty',
+  }),
+  'RoomBaseConfigRepository.deleteForRoom': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const floorRow = await makeFloor(db, trustedHotelScope(orgA, hotelRow.id))
+      const roomTypeRow = await makeRoomType(db, orgA)
+      const { room: roomRow } = await makeRoomWithVersion(db, trustedHotelScope(orgA, hotelRow.id), floorRow.id, roomTypeRow.id)
+      return { hotelId: hotelRow.id, roomId: roomRow.id }
+    },
+    act: async (db, scope, ids) => {
+      await new RoomBaseConfigRepository(db, trustedHotelScope(scope, ids.hotelId)).deleteForRoom(ids.roomId)
+      const left = await db.select().from(roomBaseConfig).where(eq(roomBaseConfig.roomId, ids.roomId))
+      return left.length === 0 ? [{ deleted: ids.roomId }] : []
+    },
+    expect: 'empty',
+  }),
+  'RoomRepository.delete': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const floorRow = await makeFloor(db, trustedHotelScope(orgA, hotelRow.id))
+      const roomTypeRow = await makeRoomType(db, orgA)
+      const roomRow = await makeRoom(db, trustedHotelScope(orgA, hotelRow.id), floorRow.id, roomTypeRow.id)
+      return { hotelId: hotelRow.id, roomId: roomRow.id }
+    },
+    act: async (db, scope, ids) => {
+      await new RoomRepository(db, trustedHotelScope(scope, ids.hotelId)).delete(ids.roomId)
+      const left = await db.select().from(room).where(eq(room.id, ids.roomId))
+      return left.length === 0 ? [{ deleted: ids.roomId }] : []
+    },
+    expect: 'empty',
+  }),
+
   // Task 15: RoomRepository's override-selector-resolution extensions (same construction as the
   // existing RoomRepository cases above).
   'RoomRepository.idsInInventoryOn': isolationCase({
@@ -1078,6 +1124,15 @@ export const ISOLATION_REGISTRY: Record<string, AnyCase | AnyCase[]> = {
       expect: 'null',
     }),
   ],
+  'CapacityPeriodRepository.findByDates': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const period = await makeCapacityPeriod(db, trustedHotelScope(orgA, hotelRow.id))
+      return { hotelId: hotelRow.id, startDate: period.startDate, endDate: period.endDate }
+    },
+    act: (db, scope, ids) => new CapacityPeriodRepository(db, trustedHotelScope(scope, ids.hotelId)).findByDates(ids.startDate!, ids.endDate!),
+    expect: 'null',
+  }),
   'CapacityPeriodRepository.list': isolationCase({
     arrange: async (db, orgA) => {
       const hotelRow = await makeHotel(db, orgA)
