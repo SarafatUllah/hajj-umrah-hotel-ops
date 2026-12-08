@@ -46,7 +46,7 @@ export class CapacityPeriodRepository {
       const key = `capacity-period-dates:${this.scope.organizationId}:${this.scope.hotelId}:${startDate}:${endDate}`
       await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
     }
-    const [row] =await this.q.select(capacityPeriod, and(eq(capacityPeriod.startDate, startDate), eq(capacityPeriod.endDate, endDate)), { limit: 1, orderBy: [asc(capacityPeriod.createdAt)], forUpdate: options.forUpdate })
+    const [row] = await this.q.select(capacityPeriod, and(eq(capacityPeriod.startDate, startDate), eq(capacityPeriod.endDate, endDate)), { limit: 1, orderBy: [asc(capacityPeriod.createdAt)], forUpdate: options.forUpdate })
     return row ?? null
   }
 

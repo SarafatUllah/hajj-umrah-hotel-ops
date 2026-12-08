@@ -134,6 +134,18 @@ describe('a price for some nights', () => {
     expect(rates).toEqual([['PER_PERSON_NIGHT', '2027-01-01', 5000], ['PER_ROOM_NIGHT', '2026-12-01', 16000]])
   })
 
+  it('two prices for the same new dates at the same moment: the second waits for the first and replaces it (no 409)', async () => {
+    const env = await setup()
+    const peak = (amountHalalas: number) => setRateForDates(env.manager, env.hotel.id, rate(env.roomType.id, { startDate: '2027-01-01', endDate: '2027-01-10', amountHalalas }))
+
+    const results = await Promise.allSettled([peak(5000), peak(6000)])
+
+    expect(results.map(r => r.status)).toEqual(['fulfilled', 'fulfilled'])
+    const rates = await listBookingRules(env.manager, env.hotel.id, 'rates')
+    expect(rates).toHaveLength(1)
+    expect([5000, 6000]).toContain(rates[0]!.amountHalalas)
+  })
+
   it('needs rate.manage', async () => {
     const env = await setup()
     const viewer = ctxFor(env.scope, env.hotel.id, ['rate.view'])

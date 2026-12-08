@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@hajj/db/client'
 import { agencyQuota, allocationRule, extraBedPolicy, rate } from '@hajj/db/schema'
 import type { HotelScope } from '../../security/scope'
@@ -20,12 +20,9 @@ export class ScopedRuleTable<T extends RuleTable> {
     this.q = new HotelQuery(db, scope)
   }
 
-  /**
-   * Oldest first (stable listing). `forUpdate` (inside a transaction only) row-locks every rule listed, in that order,
-   * so a change planned from them can't be overtaken by a concurrent edit of one of them.
-   */
-  async list(options: { forUpdate?: boolean } = {}): Promise<Array<T['$inferSelect']>> {
-    return this.q.select(this.table, undefined, { orderBy: [asc(this.table.createdAt), asc(this.table.id)], forUpdate: options.forUpdate })
+  /** Oldest first (stable listing). */
+  async list(): Promise<Array<T['$inferSelect']>> {
+    return this.q.select(this.table, undefined, { orderBy: [asc(this.table.createdAt), asc(this.table.id)] })
   }
 
   /** `forUpdate` (inside a transaction only) row-locks the rule, so concurrent edits of it serialize. */
@@ -54,6 +51,18 @@ export class ScopedRuleTable<T extends RuleTable> {
 
 export class RateRepository extends ScopedRuleTable<typeof rate> {
   constructor(db: DbOrTx, scope: HotelScope) { super(db, scope, rate) }
+
+  /**
+   * Every rate of one kind (room type, price type and unit), oldest first, row-locked — for a change planned from them
+   * (a price for some dates, `setRateForDates`). It first takes a transaction-scoped advisory lock on the hotel and
+   * that kind, so a concurrent change of the same kind waits for this one and then plans from what it committed —
+   * a rate it ADDS included, which a row lock alone could not cover. Only meaningful inside a transaction.
+   */
+  async lockKind(kind: { roomTypeId: string, priceType: string, unit: string }): Promise<Array<typeof rate.$inferSelect>> {
+    const key = `rate-kind:${this.q.scope.organizationId}:${this.q.scope.hotelId}:${kind.roomTypeId}:${kind.priceType}:${kind.unit}`
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+    return this.q.select(rate, and(eq(rate.roomTypeId, kind.roomTypeId), eq(rate.priceType, kind.priceType), eq(rate.unit, kind.unit)), { orderBy: [asc(rate.createdAt), asc(rate.id)], forUpdate: true })
+  }
 }
 
 export class AgencyQuotaRepository extends ScopedRuleTable<typeof agencyQuota> {

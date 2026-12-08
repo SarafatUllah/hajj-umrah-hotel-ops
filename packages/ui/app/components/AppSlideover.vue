@@ -21,23 +21,51 @@ const resizable = computed(() => side.value === 'right' || side.value === 'left'
 const key = computed(() => panelWidthKey(props.resizeKey))
 const width = ref<number | null>(null)
 
+/** The device's storage may be blocked (private mode) or full: the width is then simply not remembered. */
+function stored(): string | null {
+  try {
+    return key.value ? localStorage.getItem(key.value) : null
+  }
+  catch {
+    return null
+  }
+}
+function store(value: number | null): void {
+  try {
+    if (!key.value) return
+    if (value === null) localStorage.removeItem(key.value)
+    else localStorage.setItem(key.value, String(Math.round(value)))
+  }
+  catch {
+    // Not remembered on this device; the panel keeps the width for now.
+  }
+}
 function readSaved(): void {
-  const saved = key.value ? Number(localStorage.getItem(key.value)) : Number.NaN
+  const saved = Number(stored() ?? Number.NaN)
   width.value = Number.isFinite(saved) && saved > 0 ? clampPanelWidth(saved, window.innerWidth) : null
 }
 function remember(value: number | null): void {
   width.value = value
   // Put back to its own width: read it again once laid out, for the separator's value.
-  if (value === null) nextTick(() => requestAnimationFrame(measure))
-  if (!key.value) return
-  if (value === null) localStorage.removeItem(key.value)
-  else localStorage.setItem(key.value, String(Math.round(value)))
+  if (value === null) remeasure()
+  store(value)
+}
+function remeasure(): void {
+  nextTick(() => requestAnimationFrame(measure))
 }
 watch(open, (isOpen) => {
   if (!isOpen || !import.meta.client) return
   readSaved()
-  nextTick(() => requestAnimationFrame(measure))
+  remeasure()
 }, { immediate: true })
+/** A narrower window narrows a chosen width too (and the separator's limits follow). */
+function onWindowResize(): void {
+  if (!open.value) return
+  if (width.value !== null) width.value = clampPanelWidth(width.value, window.innerWidth)
+  remeasure()
+}
+onMounted(() => window.addEventListener('resize', onWindowResize, { passive: true }))
+onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize))
 
 const handle = ref<HTMLElement | null>(null)
 const panel = () => handle.value?.closest<HTMLElement>('[data-slot="content"]') ?? null
@@ -45,6 +73,7 @@ const panel = () => handle.value?.closest<HTMLElement>('[data-slot="content"]') 
 const measured = ref<number | null>(null)
 const widest = ref(MIN_PANEL_WIDTH)
 function measure(): void {
+  if (!open.value) return
   widest.value = clampPanelWidth(Number.POSITIVE_INFINITY, window.innerWidth)
   measured.value = Math.round(panel()?.getBoundingClientRect().width ?? 0) || null
 }

@@ -125,9 +125,10 @@ export async function deleteBookingRule(ctx: AuthContext, hotelId: string, kind:
  * A price for some nights (v7 §8): the room type's rates of the same price type and unit keep only their nights
  * outside these dates (cut short, moved, or split around them; one wholly inside is replaced), then the new rate is
  * added — so a price for 1–10 January fits inside a price for the whole year without editing it by hand. All or
- * nothing, each change audited. The hotel's rates are row-locked by the read the change is planned from, so a
- * concurrent edit of one waits (or is waited for) and is never overwritten with stale dates; a concurrent new rate on
- * these nights still loses to the table's exclusion constraint (409 `RANGE_OVERLAP`).
+ * nothing, each change audited. The rates of this kind are locked by the read the change is planned from
+ * (`lockKind`), so a concurrent price for dates of the same kind waits and then plans from what this one committed,
+ * and a concurrent edit of one of them is never overwritten with stale dates. A rate added by hand on these nights at
+ * the same moment still loses to the table's exclusion constraint (409 `RANGE_OVERLAP`).
  */
 export async function setRateForDates(ctx: AuthContext, hotelId: string, input: RateInput): Promise<RateDto> {
   const config = KINDS.rates
@@ -138,7 +139,7 @@ export async function setRateForDates(ctx: AuthContext, hotelId: string, input: 
     const record = (entityId: string, action: 'BOOKING_RULE_CREATED' | 'BOOKING_RULE_UPDATED' | 'BOOKING_RULE_DELETED', before: StoredRule | null, after: StoredRule | null) =>
       recordAudit(audit, ctx.identity.userId, { hotelId: hotel.id, entityType: config.entityType, entityId, action, before, after })
 
-    const sameKind = (await rates.list({ forUpdate: true })).filter(r => r.roomTypeId === input.roomTypeId && r.priceType === input.priceType && r.unit === input.unit)
+    const sameKind = await rates.lockKind({ roomTypeId: input.roomTypeId, priceType: input.priceType, unit: input.unit })
     const carve = carveRates(sameKind, input.startDate, input.endDate)
     const locked = new Map<string, StoredRule>(sameKind.map(row => [row.id, row as StoredRule]))
     for (const id of carve.deletes) {

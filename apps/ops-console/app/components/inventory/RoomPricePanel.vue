@@ -29,7 +29,9 @@ const upcoming = computed(() => (rates.data.value ?? [])
   .sort((a, b) => a.priceType.localeCompare(b.priceType) * -1 || a.startDate.localeCompare(b.startDate)))
 const reference = computed(() => referenceRate(rates.data.value ?? [], typeId.value, today.value))
 const coversTonight = computed(() => !!reference.value && reference.value.startDate <= today.value)
-// Shown only with `rate.view`, so the API always sends the room's own difference here.
+// Shown only with `rate.view`, so the API sends the room's own difference here; were it ever left out (null), the
+// room is shown at its type's price and its own difference cannot be changed (saving 0 would wipe the real one).
+const ownKnown = computed(() => props.room.priceAdjustmentHalalas !== null)
 const ownDifference = computed(() => props.room.priceAdjustmentHalalas ?? 0)
 const roomPrice = (amountHalalas: number) => Math.max(0, amountHalalas + ownDifference.value)
 const differenceText = computed(() => {
@@ -99,7 +101,7 @@ const rulesLink = computed(() => `/hotels/${encodeURIComponent(props.hotel.code)
         <span class="font-medium">{{ t('rooms.pricePanel.own') }}</span>
         <template v-if="!editingOwn">
           <span>{{ differenceText }}</span>
-          <UButton v-if="canChangeOwn && reference" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" @click="editOwn">{{ t('rooms.pricePanel.changeOwn') }}</UButton>
+          <UButton v-if="canChangeOwn && ownKnown && reference" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" @click="editOwn">{{ t('rooms.pricePanel.changeOwn') }}</UButton>
         </template>
         <template v-else-if="reference">
           <RoomPriceCell :adjustment-halalas="ownAdjustment" :reference="reference" :label="t('rooms.pricePanel.own')" editable class="w-56" @change="value => ownAdjustment = value" />

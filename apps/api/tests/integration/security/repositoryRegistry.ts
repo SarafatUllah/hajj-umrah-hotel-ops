@@ -2110,6 +2110,16 @@ export const ISOLATION_REGISTRY: Record<string, AnyCase | AnyCase[]> = {
     expect: 'zero-affected',
   }),
   ...ruleCases('RateRepository', RateRepository, rate, (ids, second) => ({ roomTypeId: ids.roomTypeId, priceType: 'PUBLIC', unit: 'PER_PERSON_NIGHT', startDate: second ? '2027-02-01' : '2027-01-01', endDate: second ? '2027-02-28' : '2027-01-31', amountHalalas: 38000, vatIncluded: true }), { amountHalalas: 1 }),
+  'RateRepository.lockKind': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const roomTypeRow = await makeRoomType(db, orgA)
+      await new RateRepository(db, trustedHotelScope(orgA, hotelRow.id)).insert({ roomTypeId: roomTypeRow.id, priceType: 'PUBLIC', unit: 'PER_PERSON_NIGHT', startDate: '2027-01-01', endDate: '2027-01-31', amountHalalas: 38000, vatIncluded: true })
+      return { hotelId: hotelRow.id, roomTypeId: roomTypeRow.id }
+    },
+    act: (db, scope, ids) => db.transaction(tx => new RateRepository(tx, trustedHotelScope(scope, ids.hotelId)).lockKind({ roomTypeId: ids.roomTypeId!, priceType: 'PUBLIC', unit: 'PER_PERSON_NIGHT' })),
+    expect: 'empty',
+  }),
   ...ruleCases('AgencyQuotaRepository', AgencyQuotaRepository, agencyQuota, (ids, second) => ({ agencyId: ids.agencyId, startDate: second ? '2027-02-01' : '2027-01-01', endDate: second ? '2027-02-28' : '2027-01-31', maxPersons: 30 }), { maxPersons: 1 }),
   ...ruleCases('AllocationRuleRepository', AllocationRuleRepository, allocationRule, (_ids, second) => ({ groupMin: second ? 11 : 1, groupMax: second ? 20 : 10, minSeats: 5, maxRooms: 1 }), { maxRooms: 9 }),
   ...ruleCases('ExtraBedPolicyRepository', ExtraBedPolicyRepository, extraBedPolicy, ids => ({ roomTypeId: ids.roomTypeId, maxPerRoom: 1, maxPerBooking: 2, amountHalalas: 8000, vatIncluded: true, allowInOverrideSeason: false }), { maxPerRoom: 2 }),
