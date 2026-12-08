@@ -17,7 +17,7 @@ const free = computed(() => (props.room ? Math.max(0, props.room.capacity - prop
 </script>
 
 <template>
-  <AppSlideover :open="!!room" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="format.date(date, 'long')" @update:open="value => { if (!value) emit('close') }">
+  <AppSlideover resize-key="OccupancyRoomDrawer" :open="!!room" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="format.date(date, 'long')" @update:open="value => { if (!value) emit('close') }">
     <template #body>
       <div v-if="room" class="flex flex-col gap-5">
         <HotelStamp :hotel="hotel" />

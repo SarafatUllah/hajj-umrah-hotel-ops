@@ -17,8 +17,11 @@ export interface RoomListItem {
   floor: { id: string, level: number, label: string }
   roomType: { id: string, code: string, name: string }
   features: RoomFeature[]
-  /** The room's own difference from its type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). */
-  priceAdjustmentHalalas: number
+  /**
+   * The room's own difference from its type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). `null`
+   * when the caller may not see prices (no `rate.view`), like every other price.
+   */
+  priceAdjustmentHalalas: number | null
   asOf: IsoDate
   inInventory: boolean
   /** `inServiceFrom` = the first version's `validFrom`; `lastNight` = the latest version's `validTo` (`null` = open-ended). */

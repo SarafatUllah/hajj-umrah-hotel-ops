@@ -42,6 +42,7 @@ describe('the capacity timeline (§29)', () => {
   const result: CapacityTimelineResult = {
     range: { from: '2027-04-01', to: '2027-08-31' },
     meta: { today: '2027-04-10' },
+    openedOn: '2025-01-01',
     segments: [
       { from: '2027-04-01', to: '2027-04-30', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null },
       { from: '2027-05-01', to: '2027-07-31', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: 'p1' },
@@ -76,6 +77,7 @@ describe('the capacity timeline (§29)', () => {
     const now: CapacityTimelineResult = {
       range: { from: '2026-09-25', to: '2027-10-29' },
       meta: { today: '2026-11-24' },
+      openedOn: '2026-11-22',
       segments: [
         { from: '2026-11-22', to: '2026-11-22', physicalBeds: 2, doubleBeds: 0, sellableCapacity: 3, source: 'BASE', periodId: null },
         { from: '2026-11-23', to: '2027-10-29', physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2, source: 'BASE', periodId: null },
@@ -97,6 +99,7 @@ describe('the capacity timeline (§29)', () => {
     const twin: CapacityTimelineResult = {
       range: { from: '2027-01-01', to: '2027-01-31' },
       meta: { today: '2027-01-10' },
+      openedOn: '2026-12-01',
       segments: [{ from: '2027-01-01', to: '2027-01-31', physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3, source: 'BASE', periodId: null }],
       extent: { firstFrom: '2026-12-01', lastTo: null },
       refs: { periods: {} },
@@ -119,21 +122,31 @@ describe('the capacity calendar\'s view (§29)', () => {
 })
 
 describe('the capacity calendar\'s nights', () => {
-  it('a gap after the room\'s first night is out of inventory, not "not open yet"', () => {
+  it('a gap after the room\'s first night is out of inventory, not "not open yet" (retired, then back)', () => {
+    // Back in inventory on 6 Jan: the server's extent starts there too, so only `openedOn` tells the two apart.
     const reopened: CapacityTimelineResult = {
       range: { from: '2027-01-01', to: '2027-01-10' },
       meta: { today: '2027-01-01' },
+      openedOn: '2026-06-01',
       segments: [{ from: '2027-01-06', to: '2027-01-10', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null }],
-      extent: { firstFrom: '2026-06-01', lastTo: null },
+      extent: { firstFrom: '2027-01-06', lastTo: null },
       refs: { periods: {} },
     }
     expect(timelineOf(reopened).map(p => p.kind)).toEqual(['GAP', 'NORMAL'])
+  })
+
+  it('a window wholly before the room opens is "not open yet", not out of inventory', () => {
+    const later: CapacityTimelineResult = { range: { from: '2027-01-01', to: '2027-06-30' }, meta: { today: '2027-01-01' }, openedOn: '2027-09-01', segments: [], extent: null, refs: { periods: {} } }
+    expect(timelineOf(later).map(p => [p.kind, p.from, p.to])).toEqual([['NOT_OPEN', '2027-01-01', '2027-06-30']])
+    const retired: CapacityTimelineResult = { ...later, openedOn: '2026-01-01' }
+    expect(timelineOf(retired).map(p => p.kind)).toEqual(['GAP'])
   })
 
   it('gives each night its part', () => {
     const nights = partsByNight(timelineOf({
       range: { from: '2027-01-01', to: '2027-01-04' },
       meta: { today: '2027-01-01' },
+      openedOn: '2026-01-01',
       segments: [
         { from: '2027-01-01', to: '2027-01-02', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null },
         { from: '2027-01-03', to: '2027-01-04', physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: 'p1' },

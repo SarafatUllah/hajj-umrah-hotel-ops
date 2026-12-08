@@ -59,7 +59,7 @@ const limits = computed(() => t('documents.limits', { size: formatBytes(MAX_UPLO
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="t('documents.upload')" :description="limits">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="DocumentDrawer" :title="t('documents.upload')" :description="limits">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />

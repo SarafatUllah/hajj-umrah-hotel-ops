@@ -28,7 +28,7 @@ watch(open, (isOpen) => {
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(create.isPending.value)" v-model:open="open" :title="t('agencies.new')" :description="t('agencies.newHelp')" :ui="{ content: 'max-w-2xl' }">
+  <AppSlideover v-bind="heldWhile(create.isPending.value)" v-model:open="open" resize-key="NewAgencyDrawer" :title="t('agencies.new')" :description="t('agencies.newHelp')" :ui="{ content: 'max-w-2xl' }">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-6" @submit="create.mutate()">
         <fieldset class="flex flex-col gap-4">

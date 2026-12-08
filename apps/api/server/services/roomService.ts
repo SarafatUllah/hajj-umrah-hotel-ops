@@ -24,7 +24,7 @@ import { authorizeHotel } from '../security/authorize'
 import { recordAudit } from './audit'
 import { assertBookingsStillFit } from './booking'
 import { calendarOptionsFor } from './calendarOptions'
-import { authorizeRoomPrices, checkedRoomNumbers, insertRooms, type RequestedRoom } from './floorRoomsService'
+import { authorizeRoomPrices, checkedRoomNumbers, insertRooms, type RequestedRoom, seesRoomPrices } from './floorRoomsService'
 import { bedsOf, loadActiveFloorRef, loadActiveRoomTypeRef, loadRoomInScope, rethrowAsDomainError, toBaseVersionRow } from './roomRefs'
 import { type PeriodRef, type RoomDetail, type RoomListItem, toBaseVersion, toBlockInput, toCapacityOverride, toRoomDetail, toRoomListItem } from './roomDto'
 import type { RoomListPage } from '@hajj/contracts/types/rooms'
@@ -77,6 +77,7 @@ async function buildRoomDetail(ctx: AuthContext, hotel: HotelRow, hotelScoped: R
 
   return toRoomDetail({
     room: roomRow,
+    seesPrices: seesRoomPrices(ctx),
     floor: floorRow,
     roomType: roomTypeRow,
     versions: versionRows.map(toBaseVersion),
@@ -147,13 +148,14 @@ export async function listRooms(ctx: AuthContext, hotelId: string, query: ListRo
   const floorById = new Map(floorRows.map(f => [f.id, f]))
   const roomTypeById = new Map(roomTypeRows.map(rt => [rt.id, rt]))
 
+  const seesPrices = seesRoomPrices(ctx)
   const items = page.rows.map((roomRow) => {
     const floorRow = floorById.get(roomRow.floorId)
     const roomTypeRow = roomTypeById.get(roomRow.roomTypeId)
     if (!floorRow || !roomTypeRow) throw new ConflictError('ROOM_NOT_FOUND', 'Room no longer exists')
     const versions = (versionsByRoom.get(roomRow.id) ?? []).map(toBaseVersion)
     const overrides = overridesByRoom.get(roomRow.id) ?? []
-    return toRoomListItem({ room: roomRow, floor: floorRow, roomType: roomTypeRow, versions, overrides, periodRefs, blocks: blocksByRoom.get(roomRow.id) ?? [], calendarOptions, asOf })
+    return toRoomListItem({ room: roomRow, seesPrices, floor: floorRow, roomType: roomTypeRow, versions, overrides, periodRefs, blocks: blocksByRoom.get(roomRow.id) ?? [], calendarOptions, asOf })
   })
 
   return { items, page: query.page, pageSize: query.pageSize, total: page.total }
@@ -231,6 +233,7 @@ export async function createRoom(ctx: AuthContext, hotelId: string, input: Creat
     const today = todayInTimezone(hotel.timezone, ctx.now())
     return toRoomDetail({
       room: createdRoom,
+      seesPrices: seesRoomPrices(ctx),
       floor: floorRow,
       roomType: roomTypeRow,
       versions: [toBaseVersion(baseVersion)],

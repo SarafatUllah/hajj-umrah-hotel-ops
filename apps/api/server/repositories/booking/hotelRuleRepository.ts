@@ -20,9 +20,12 @@ export class ScopedRuleTable<T extends RuleTable> {
     this.q = new HotelQuery(db, scope)
   }
 
-  /** Oldest first (stable listing). */
-  async list(): Promise<Array<T['$inferSelect']>> {
-    return this.q.select(this.table, undefined, { orderBy: [asc(this.table.createdAt), asc(this.table.id)] })
+  /**
+   * Oldest first (stable listing). `forUpdate` (inside a transaction only) row-locks every rule listed, in that order,
+   * so a change planned from them can't be overtaken by a concurrent edit of one of them.
+   */
+  async list(options: { forUpdate?: boolean } = {}): Promise<Array<T['$inferSelect']>> {
+    return this.q.select(this.table, undefined, { orderBy: [asc(this.table.createdAt), asc(this.table.id)], forUpdate: options.forUpdate })
   }
 
   /** `forUpdate` (inside a transaction only) row-locks the rule, so concurrent edits of it serialize. */

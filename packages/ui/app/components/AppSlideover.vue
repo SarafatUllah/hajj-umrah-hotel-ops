@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { clampPanelWidth, PANEL_WIDTH_STEP, panelWidthKey } from '../utils/panelWidth'
+import { clampPanelWidth, MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, panelWidthKey } from '../utils/panelWidth'
 
 /**
  * A side panel (`USlideover`) whose width can be changed: drag its inner edge, or focus the edge and use the arrow
- * keys (Home/End: narrowest/widest); a double-click puts it back. The width is remembered on this device, per panel
- * (`resizeKey`, else its title). Full height already, so only the width changes. Everything else is `USlideover`'s:
- * attributes and slots are passed on as they are.
+ * keys (Home/End: narrowest/widest); a double-click puts it back. The width is remembered on this device, per panel,
+ * under `resizeKey`: a fixed name, never the title (a title naming a room or a quote would forget it for the next
+ * one, and change with the language). Full height already, so only the width changes. Everything else is
+ * `USlideover`'s: attributes and slots are passed on as they are.
  */
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ resizeKey?: string }>()
+const props = defineProps<{ resizeKey: string }>()
 /** Declared here (not passed through) so a caller's `@update:open` knows it gets a boolean. */
 const open = defineModel<boolean>('open', { default: false })
 const attrs = useAttrs()
@@ -17,7 +18,7 @@ const { t } = useI18n()
 
 const side = computed(() => (attrs.side as string | undefined) ?? 'right')
 const resizable = computed(() => side.value === 'right' || side.value === 'left')
-const key = computed(() => panelWidthKey(props.resizeKey ?? (attrs.title as string | undefined)))
+const key = computed(() => panelWidthKey(props.resizeKey))
 const width = ref<number | null>(null)
 
 function readSaved(): void {
@@ -26,14 +27,28 @@ function readSaved(): void {
 }
 function remember(value: number | null): void {
   width.value = value
+  // Put back to its own width: read it again once laid out, for the separator's value.
+  if (value === null) nextTick(() => requestAnimationFrame(measure))
   if (!key.value) return
   if (value === null) localStorage.removeItem(key.value)
   else localStorage.setItem(key.value, String(Math.round(value)))
 }
-watch(open, (isOpen) => { if (isOpen && import.meta.client) readSaved() }, { immediate: true })
+watch(open, (isOpen) => {
+  if (!isOpen || !import.meta.client) return
+  readSaved()
+  nextTick(() => requestAnimationFrame(measure))
+}, { immediate: true })
 
 const handle = ref<HTMLElement | null>(null)
 const panel = () => handle.value?.closest<HTMLElement>('[data-slot="content"]') ?? null
+/** The separator's range and value for assistive tech: the width now (chosen, else as laid out) between the limits. */
+const measured = ref<number | null>(null)
+const widest = ref(MIN_PANEL_WIDTH)
+function measure(): void {
+  widest.value = clampPanelWidth(Number.POSITIVE_INFINITY, window.innerWidth)
+  measured.value = Math.round(panel()?.getBoundingClientRect().width ?? 0) || null
+}
+const valueNow = computed(() => width.value ?? measured.value ?? undefined)
 /** The width a pointer at `x` asks for: from the panel's outer edge to the pointer. */
 function widthAt(x: number): number {
   const rect = panel()?.getBoundingClientRect()
@@ -94,7 +109,9 @@ const otherSlots = computed(() => Object.keys(slots).filter(name => name !== 'bo
         aria-orientation="vertical"
         tabindex="0"
         :aria-label="t('panel.resize')"
-        :aria-valuenow="width ?? undefined"
+        :aria-valuemin="MIN_PANEL_WIDTH"
+        :aria-valuemax="widest"
+        :aria-valuenow="valueNow"
         :title="t('panel.resizeHint')"
         class="group absolute inset-y-0 z-10 hidden w-3 cursor-col-resize touch-none select-none focus:outline-none sm:block"
         :class="side === 'right' ? '-left-1.5' : '-right-1.5'"

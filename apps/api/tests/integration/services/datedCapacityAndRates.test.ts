@@ -77,6 +77,20 @@ describe('a room\'s capacity for some nights only', () => {
     expect((await db.select().from(capacityPeriodTable).where(eq(capacityPeriodTable.hotelId, env.hotel.id)))).toHaveLength(1)
   })
 
+  it('two rooms given the same NEW dates at the same moment both succeed and share one season', async () => {
+    const env = await setup()
+    const [first, second] = [await env.room('101'), await env.room('102')]
+
+    const results = await Promise.allSettled([
+      setRoomCapacityForDates(env.manager, env.hotel.id, first.id, forDates),
+      setRoomCapacityForDates(env.manager, env.hotel.id, second.id, forDates),
+    ])
+
+    expect(results.map(r => r.status)).toEqual(['fulfilled', 'fulfilled'])
+    const periods = await db.select().from(capacityPeriodTable).where(eq(capacityPeriodTable.hotelId, env.hotel.id))
+    expect(periods).toHaveLength(1)
+  })
+
   it('refuses nights already started, and nights the room already has another season on; nothing is written', async () => {
     const env = await setup()
     const room = await env.room('102')

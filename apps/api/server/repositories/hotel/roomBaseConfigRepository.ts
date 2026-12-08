@@ -60,6 +60,15 @@ export class RoomBaseConfigRepository {
     return rows.length === 1
   }
 
+  /**
+   * Deletes a room's versions that start on `from` or later — a change scheduled for today or a later date (a
+   * retype made today, a capacity change from next month) that has no night served yet. Used when the room leaves
+   * inventory from `from`, so nothing that has started is ever touched.
+   */
+  async deleteStartingOnOrAfter(roomId: string, from: IsoDate): Promise<void> {
+    await this.q.delete(roomBaseConfig, eq(roomBaseConfig.roomId, roomId), gte(roomBaseConfig.validFrom, from))
+  }
+
   /** Deletes every version of a room (only for a room being deleted outright, never used). */
   async deleteForRoom(roomId: string): Promise<void> {
     await this.q.delete(roomBaseConfig, eq(roomBaseConfig.roomId, roomId))

@@ -83,10 +83,10 @@ function retype(room: RoomListItem, roomTypeId: string): void {
   const { [room.id]: _previous, ...others } = retypes.value
   retypes.value = roomTypeId && roomTypeId !== room.roomType.id ? { ...others, [room.id]: roomTypeId } : others
 }
-const adjustmentOf = (room: RoomListItem): number => priceChanges.value[room.id] ?? room.priceAdjustmentHalalas
+const adjustmentOf = (room: RoomListItem): number => priceChanges.value[room.id] ?? room.priceAdjustmentHalalas ?? 0
 function setPrice(room: RoomListItem, adjustment: number): void {
   const { [room.id]: _previous, ...others } = priceChanges.value
-  priceChanges.value = adjustment === room.priceAdjustmentHalalas ? others : { ...others, [room.id]: adjustment }
+  priceChanges.value = adjustment === (room.priceAdjustmentHalalas ?? 0) ? others : { ...others, [room.id]: adjustment }
 }
 const priceList = computed(() => existing.value.filter(room => priceChanges.value[room.id] !== undefined && !isRemoved(room)).map(room => ({ roomId: room.id, priceAdjustmentHalalas: priceChanges.value[room.id]! })))
 /** Removing a room drops any type or price change for it; the count follows, the new rows stay as they are. */
@@ -237,7 +237,7 @@ const floorTypeIds = computed(() => [...existing.value.filter(room => !isRemoved
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="title" :description="isUpdate ? t('rooms.updateManyHelp') : t('rooms.addManyHelp')" :ui="{ content: 'max-w-3xl' }">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="BulkRoomsDrawer" :title="title" :description="isUpdate ? t('rooms.updateManyHelp') : t('rooms.addManyHelp')" :ui="{ content: 'max-w-3xl' }">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />

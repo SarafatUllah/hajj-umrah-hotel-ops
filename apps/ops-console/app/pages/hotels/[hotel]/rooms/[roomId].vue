@@ -94,7 +94,7 @@ const sourceOf = (detail: RoomDetail) => (detail.effective?.period ? t('rooms.se
       </section>
 
       <CapacityCalendar :hotel-id="hotelId" :room-id="roomId" :today="today" />
-      <RoomPricePanel v-if="hotel && can('rate.view')" :hotel="hotel" :room="room.data.value" :can-edit="can('rate.manage') && !isInactive" @changed="changed" />
+      <RoomPricePanel v-if="hotel && can('rate.view')" :hotel="hotel" :room="room.data.value" :can-set-prices="can('rate.manage') && !isInactive" :can-change-own="can('rate.manage') && can('room.manage') && !isInactive" @changed="changed" />
 
       <div class="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="normal-heading" class="surface-panel flex flex-col gap-3 p-5">

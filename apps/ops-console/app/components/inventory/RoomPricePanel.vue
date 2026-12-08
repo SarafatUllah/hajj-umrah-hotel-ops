@@ -10,9 +10,10 @@ import { referenceRate } from '../../utils/inventory'
  * A room's price (§28): its room type's prices from today on (Booking rules → Rates), each with what this room costs
  * — the type's price plus the room's own difference, never below zero. Tonight's price first. With `rate.manage`:
  * change the room's own difference, or set the type's price for some dates (it is split around them, so a price for
- * 1–10 January fits inside a price for the whole year).
+ * 1–10 January fits inside a price for the whole year). `canSetPrices` (`rate.manage`) sets a price for dates;
+ * `canChangeOwn` (`room.manage` and `rate.manage`: it is saved on the room's floor) changes the room's own difference.
  */
-const props = defineProps<{ hotel: HotelSummary, room: RoomDetail, canEdit: boolean }>()
+const props = defineProps<{ hotel: HotelSummary, room: RoomDetail, canSetPrices: boolean, canChangeOwn: boolean }>()
 const emit = defineEmits<{ changed: [message: string] }>()
 const { t } = useI18n()
 const api = useApi()
@@ -28,9 +29,11 @@ const upcoming = computed(() => (rates.data.value ?? [])
   .sort((a, b) => a.priceType.localeCompare(b.priceType) * -1 || a.startDate.localeCompare(b.startDate)))
 const reference = computed(() => referenceRate(rates.data.value ?? [], typeId.value, today.value))
 const coversTonight = computed(() => !!reference.value && reference.value.startDate <= today.value)
-const roomPrice = (amountHalalas: number) => Math.max(0, amountHalalas + props.room.priceAdjustmentHalalas)
+// Shown only with `rate.view`, so the API always sends the room's own difference here.
+const ownDifference = computed(() => props.room.priceAdjustmentHalalas ?? 0)
+const roomPrice = (amountHalalas: number) => Math.max(0, amountHalalas + ownDifference.value)
 const differenceText = computed(() => {
-  const adjustment = props.room.priceAdjustmentHalalas
+  const adjustment = ownDifference.value
   if (!adjustment) return t('rooms.pricePanel.sameAsType', { type: props.room.roomType.name })
   const amount = `${adjustment > 0 ? '+' : '−'}${toRiyals(Math.abs(adjustment)).toFixed(2)}`
   return t('rooms.pricePanel.differs', { amount, type: props.room.roomType.name })
@@ -40,7 +43,7 @@ const differenceText = computed(() => {
 const editingOwn = ref(false)
 const ownAdjustment = ref(0)
 function editOwn(): void {
-  ownAdjustment.value = props.room.priceAdjustmentHalalas
+  ownAdjustment.value = ownDifference.value
   saveOwn.reset()
   editingOwn.value = true
 }
@@ -78,7 +81,7 @@ const rulesLink = computed(() => `/hotels/${encodeURIComponent(props.hotel.code)
         <h2 id="room-price-heading" class="text-section">{{ t('rooms.pricePanel.title') }}</h2>
         <p class="text-small text-(--fg-muted)">{{ t('rooms.pricePanel.help', { type: room.roomType.name }) }}</p>
       </div>
-      <UButton v-if="canEdit" icon="i-lucide-plus" color="neutral" variant="outline" size="sm" @click="openDates">{{ t('rooms.pricePanel.setForDates') }}</UButton>
+      <UButton v-if="canSetPrices" icon="i-lucide-plus" color="neutral" variant="outline" size="sm" @click="openDates">{{ t('rooms.pricePanel.setForDates') }}</UButton>
     </div>
     <ErrorState v-if="rates.error.value" :error="rates.error.value" @retry="rates.refetch()" />
     <USkeleton v-else-if="rates.isPending.value" class="h-24" />
@@ -96,7 +99,7 @@ const rulesLink = computed(() => `/hotels/${encodeURIComponent(props.hotel.code)
         <span class="font-medium">{{ t('rooms.pricePanel.own') }}</span>
         <template v-if="!editingOwn">
           <span>{{ differenceText }}</span>
-          <UButton v-if="canEdit && reference" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" @click="editOwn">{{ t('rooms.pricePanel.changeOwn') }}</UButton>
+          <UButton v-if="canChangeOwn && reference" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" @click="editOwn">{{ t('rooms.pricePanel.changeOwn') }}</UButton>
         </template>
         <template v-else-if="reference">
           <RoomPriceCell :adjustment-halalas="ownAdjustment" :reference="reference" :label="t('rooms.pricePanel.own')" editable class="w-56" @change="value => ownAdjustment = value" />
@@ -131,7 +134,7 @@ const rulesLink = computed(() => `/hotels/${encodeURIComponent(props.hotel.code)
     </template>
 
     <RateDrawer
-      v-if="canEdit"
+      v-if="canSetPrices"
       v-model:open="datesOpen"
       :hotel="hotel"
       :rate="null"

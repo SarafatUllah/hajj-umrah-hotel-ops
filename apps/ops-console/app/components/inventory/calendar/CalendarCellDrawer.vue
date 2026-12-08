@@ -27,7 +27,7 @@ const canBlockHere = computed(() => props.canBlock && !!props.night && props.nig
 </script>
 
 <template>
-  <AppSlideover :open="!!room && !!night" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="night ? format.date(night, 'long') : ''" @update:open="value => { if (!value) emit('close') }">
+  <AppSlideover resize-key="CalendarCellDrawer" :open="!!room && !!night" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="night ? format.date(night, 'long') : ''" @update:open="value => { if (!value) emit('close') }">
     <template #body>
       <div v-if="room && night && segment" class="flex flex-col gap-5">
         <HotelStamp :hotel="hotel" />

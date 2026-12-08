@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@hajj/db/client'
 import { capacityPeriod, roomCapacityOverride } from '@hajj/db/schema'
 import type { HotelScope } from '../../security/scope'
@@ -35,9 +35,18 @@ export class CapacityPeriodRepository {
     return row ?? null
   }
 
-  /** The period on exactly these dates, if any (several may share them: the oldest). `forUpdate` row-locks it. */
+  /**
+   * The period on exactly these dates, if any (several may share them: the oldest). `forUpdate` row-locks it, and
+   * first takes a transaction-scoped advisory lock on this hotel and these dates — so two callers about to CREATE the
+   * period for the same dates queue up, and the second finds the first one's period instead of creating a twin (or
+   * failing on its name). Only meaningful inside a transaction; taken before any room lock.
+   */
   async findByDates(startDate: IsoDate, endDate: IsoDate, options: { forUpdate?: boolean } = {}): Promise<CapacityPeriodRow | null> {
-    const [row] = await this.q.select(capacityPeriod, and(eq(capacityPeriod.startDate, startDate), eq(capacityPeriod.endDate, endDate)), { limit: 1, orderBy: [asc(capacityPeriod.createdAt)], forUpdate: options.forUpdate })
+    if (options.forUpdate) {
+      const key = `capacity-period-dates:${this.scope.organizationId}:${this.scope.hotelId}:${startDate}:${endDate}`
+      await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+    }
+    const [row] =await this.q.select(capacityPeriod, and(eq(capacityPeriod.startDate, startDate), eq(capacityPeriod.endDate, endDate)), { limit: 1, orderBy: [asc(capacityPeriod.createdAt)], forUpdate: options.forUpdate })
     return row ?? null
   }
 

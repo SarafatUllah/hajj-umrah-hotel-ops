@@ -1003,6 +1003,22 @@ export const ISOLATION_REGISTRY: Record<string, AnyCase | AnyCase[]> = {
     },
     expect: 'empty',
   }),
+  'RoomBaseConfigRepository.deleteStartingOnOrAfter': isolationCase({
+    arrange: async (db, orgA) => {
+      const hotelRow = await makeHotel(db, orgA)
+      const floorRow = await makeFloor(db, trustedHotelScope(orgA, hotelRow.id))
+      const roomTypeRow = await makeRoomType(db, orgA)
+      const { room: roomRow } = await makeRoomWithVersion(db, trustedHotelScope(orgA, hotelRow.id), floorRow.id, roomTypeRow.id)
+      return { hotelId: hotelRow.id, roomId: roomRow.id }
+    },
+    // From the earliest date: every version of org A's room would go, were the scope not part of the DELETE.
+    act: async (db, scope, ids) => {
+      await new RoomBaseConfigRepository(db, trustedHotelScope(scope, ids.hotelId)).deleteStartingOnOrAfter(ids.roomId, '2000-01-01')
+      const left = await db.select().from(roomBaseConfig).where(eq(roomBaseConfig.roomId, ids.roomId))
+      return left.length === 0 ? [{ deleted: ids.roomId }] : []
+    },
+    expect: 'empty',
+  }),
   'RoomRepository.delete': isolationCase({
     arrange: async (db, orgA) => {
       const hotelRow = await makeHotel(db, orgA)

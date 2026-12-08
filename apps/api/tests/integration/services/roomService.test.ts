@@ -773,6 +773,33 @@ describe('a floor\'s rooms: remove rooms (updateFloorRooms)', () => {
     expect(await db.select().from(room).where(eq(room.id, blocked!.id))).toHaveLength(1)
   })
 
+  it('a room retyped earlier today leaves inventory from today like any other (not "in use")', async () => {
+    const { scope, hotel, floor, roomType, ctx } = await setup()
+    const double = await makeRoomType(db, scope, { defaultPhysicalBeds: 2, defaultSellableCapacity: 2 })
+    const old = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '106', inServiceFrom: '2027-01-01', features: [] })
+    await updateFloorRooms(ctx, hotel.id, floor.id, { retype: [{ roomId: old.id, roomTypeId: double.id }] })
+
+    const result = await updateFloorRooms(ctx, hotel.id, floor.id, { remove: [old.id] })
+
+    expect(result).toMatchObject({ deleted: [], retired: [old.id] })
+    const versions = await db.select().from(roomBaseConfig).where(eq(roomBaseConfig.roomId, old.id))
+    expect(versions).toEqual([expect.objectContaining({ validFrom: '2027-01-01', validTo: '2027-04-30' })])
+    const audits = await db.select().from(auditLog).where(eq(auditLog.entityId, old.id))
+    expect(audits.find(a => a.action === 'ROOM_RETIRED')?.afterData).toEqual({ validTo: '2027-04-30' })
+  })
+
+  it('a room with a capacity change scheduled for later drops that change and leaves from today', async () => {
+    const { hotel, floor, roomType, ctx } = await setup()
+    const old = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '107', inServiceFrom: '2027-01-01', features: [] })
+    await changeBaseConfig(ctx, hotel.id, old.id, { effectiveFrom: '2027-06-01', physicalBeds: 5, sellableCapacity: 5 })
+
+    const result = await updateFloorRooms(ctx, hotel.id, floor.id, { remove: [old.id] })
+
+    expect(result.retired).toEqual([old.id])
+    const versions = await db.select().from(roomBaseConfig).where(eq(roomBaseConfig.roomId, old.id))
+    expect(versions).toEqual([expect.objectContaining({ validFrom: '2027-01-01', validTo: '2027-04-30' })])
+  })
+
   it('a room in service with an active block from today on -> 409 ROOM_HAS_ACTIVE_BLOCKS', async () => {
     const { scope, hotel, floor, roomType, ctx } = await setup()
     const old = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '105', inServiceFrom: '2027-01-01', features: [] })
@@ -799,6 +826,19 @@ describe('a floor\'s rooms: each room its own price (updateFloorRooms)', () => {
     expect(stored?.priceAdjustmentHalalas).toBe(500)
     const again = await updateFloorRooms(ctx, hotel.id, floor.id, { prices: [{ roomId: first!.id, priceAdjustmentHalalas: 500 }] })
     expect(again.repriced).toEqual([])
+  })
+
+  it('the room\'s own price is sent only to who may see prices; reception (room.view alone) gets null', async () => {
+    const { scope } = await makeOrg(db)
+    const { hotel, floor, roomType } = await setupHotel(scope)
+    const [first] = await bulkCreateRooms(fullCtx(scope, hotel.id, ['rate.manage']), hotel.id, { floorId: floor.id, inServiceFrom: TODAY, rooms: [{ number: '101', roomTypeId: roomType.id, priceAdjustmentHalalas: 500 }] })
+    const reception = makeCtx(scope, { permissions: ['room.view'], hotelIds: [hotel.id], now: CLOCK })
+    const pricing = makeCtx(scope, { permissions: ['room.view', 'rate.view'], hotelIds: [hotel.id], now: CLOCK })
+
+    expect((await getRoom(reception, hotel.id, first!.id)).priceAdjustmentHalalas).toBeNull()
+    expect((await listRooms(reception, hotel.id, { inventory: 'ALL', page: 1, pageSize: 50 })).items[0]?.priceAdjustmentHalalas).toBeNull()
+    expect((await getRoom(pricing, hotel.id, first!.id)).priceAdjustmentHalalas).toBe(500)
+    expect((await listRooms(pricing, hotel.id, { inventory: 'ALL', page: 1, pageSize: 50 })).items[0]?.priceAdjustmentHalalas).toBe(500)
   })
 
   it('setting a room\'s price needs rate.manage', async () => {

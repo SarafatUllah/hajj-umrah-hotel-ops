@@ -129,6 +129,8 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
     kind, from, to, nights: rangeLength({ from, to }), physicalBeds: null, doubleBeds: null, sellableCapacity: null, seasonName: null, startsOn: from, endsOn: to, deltaSellable: null, deltaBeds: null,
     past: toEpochDay(to) < today, current: toEpochDay(from) <= today && today <= toEpochDay(to), ...values,
   })
+  /** Nights up to `next` (exclusive) all fall before the room's first night ever: it did not exist yet. */
+  const notOpenBy = (next: string) => result.openedOn === null || next <= result.openedOn
   const parts: TimelinePart[] = []
   let cursor = result.range.from
   let previous: TimelinePart | null = null
@@ -137,8 +139,7 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
     if (toEpochDay(segment.from) > toEpochDay(cursor)) {
       // Before the first segment, out of inventory for as long as the window can tell: "until" its last night; before
       // the room's first night ever, not open yet.
-      const notOpen = index === 0 && result.extent !== null && segment.from === result.extent.firstFrom
-      parts.push(part(notOpen ? 'NOT_OPEN' : 'GAP', cursor, addDays(segment.from, -1), index === 0 ? { startsOn: null } : {}))
+      parts.push(part(notOpenBy(segment.from) ? 'NOT_OPEN' : 'GAP', cursor, addDays(segment.from, -1), index === 0 ? { startsOn: null } : {}))
       previous = null
     }
     const values = {
@@ -156,7 +157,11 @@ export function timelineOf(result: CapacityTimelineResult): TimelinePart[] {
     cursor = addDays(segment.to, 1)
   }
   // After the last segment: out of inventory "from" its first night.
-  if (toEpochDay(cursor) <= toEpochDay(result.range.to)) parts.push(part('GAP', cursor, result.range.to, lastIndex >= 0 ? { endsOn: null } : {}))
+  if (toEpochDay(cursor) <= toEpochDay(result.range.to)) {
+    // A window wholly before the room opened (or a room never in inventory) is not open yet, not out of inventory.
+    const kind = lastIndex < 0 && notOpenBy(addDays(result.range.to, 1)) ? 'NOT_OPEN' : 'GAP'
+    parts.push(part(kind, cursor, result.range.to, lastIndex >= 0 ? { endsOn: null } : {}))
+  }
   return parts
 }
 

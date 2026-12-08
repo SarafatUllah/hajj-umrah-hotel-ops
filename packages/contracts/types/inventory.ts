@@ -114,10 +114,13 @@ export interface CapacitySegment extends NightRange, CapacityValues { source: Ca
  * A room's capacity over a window (`GET …/rooms/:id/capacity-timeline`); nights out of inventory have no segment.
  * The window cuts its first and last segment: `extent` holds their real first and last night (`lastTo: null`: it
  * never ends), so a part is never shown as starting or ending where only the window does. `null` without segments.
+ * `openedOn`: the room's first night in inventory ever (`null` with no capacity at all) — nights before it are "not
+ * open yet", not "out of inventory".
  */
 export interface CapacityTimelineResult {
   range: { from: IsoDate, to: IsoDate }
   meta: { today: IsoDate }
+  openedOn: IsoDate | null
   segments: CapacitySegment[]
   extent: { firstFrom: IsoDate, lastTo: IsoDate | null } | null
   refs: { periods: Record<string, PeriodRef> }

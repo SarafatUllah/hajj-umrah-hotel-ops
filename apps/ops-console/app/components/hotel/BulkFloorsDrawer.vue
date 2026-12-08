@@ -35,7 +35,7 @@ const save = useMutation({
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="t('floors.addMany')" :description="t('floors.bulkHelp')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="BulkFloorsDrawer" :title="t('floors.addMany')" :description="t('floors.bulkHelp')">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />

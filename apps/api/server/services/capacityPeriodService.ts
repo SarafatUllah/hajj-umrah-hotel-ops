@@ -750,5 +750,6 @@ export async function getRoomCapacityTimeline(ctx: AuthContext, hotelId: string,
   const refs: Record<string, PeriodRef> = {}
   for (const p of periods) refs[p.id] = { id: p.id, name: p.name, kind: p.kind as CapacityPeriodKind, startDate: p.startDate, endDate: p.endDate }
 
-  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, segments, extent, refs: { periods: refs } }
+  const openedOn = versions.reduce<IsoDate | null>((first, v) => (first === null || v.validFrom < first ? v.validFrom : first), null)
+  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, openedOn, segments, extent, refs: { periods: refs } }
 }

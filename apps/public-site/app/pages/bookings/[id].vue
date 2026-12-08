@@ -132,7 +132,7 @@ const saveDetails = useMutation({
         @confirm="withdraw.mutate()"
       />
 
-      <AppSlideover :open="!!editing" :title="editing ? t('guest.place', { n: editing.slotNo }) : ''" @update:open="value => { if (!value) editing = null }">
+      <AppSlideover resize-key="public-booking-guest" :open="!!editing" :title="editing ? t('guest.place', { n: editing.slotNo }) : ''" @update:open="value => { if (!value) editing = null }">
         <template #body>
           <UForm :state="details" :validate="validateDetails" class="flex flex-col gap-4" @submit="saveDetails.mutate()">
             <GuestFields v-model="details" />

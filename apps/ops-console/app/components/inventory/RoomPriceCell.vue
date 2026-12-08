@@ -42,7 +42,7 @@ const difference = computed(() => {
       <MoneyText v-else :halalas="priceHalalas ?? 0" class="pt-1.5" />
       <span class="text-caption text-(--fg-muted)">
         {{ t(`booking.priceUnit.${reference.unit}`) }} · {{ difference }}
-        <button v-if="editable && adjustmentHalalas" type="button" class="underline hover:text-(--primary)" @click="emit('change', 0)">{{ t('rooms.price.reset') }}</button>
+        <button v-if="editable && adjustmentHalalas" type="button" class="underline hover:text-(--primary)" :aria-label="`${t('rooms.price.reset')}: ${label}`" @click="emit('change', 0)">{{ t('rooms.price.reset') }}</button>
       </span>
     </template>
   </div>

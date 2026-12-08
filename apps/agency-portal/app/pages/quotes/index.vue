@@ -65,7 +65,7 @@ function openAsk() {
     </ul>
     <UPagination v-if="(data?.total ?? 0) > PAGE_SIZE" v-model:page="page" :total="data!.total" :items-per-page="PAGE_SIZE" class="self-center" />
 
-    <AppSlideover v-model:open="asking" :title="t('quotes.ask')" :description="t('quotes.askHelp')">
+    <AppSlideover v-model:open="asking" resize-key="agency-quote-request" :title="t('quotes.ask')" :description="t('quotes.askHelp')">
       <template #body>
         <div v-if="sent" class="flex flex-col gap-4" role="status">
           <p>{{ t('quotes.sent') }}</p>

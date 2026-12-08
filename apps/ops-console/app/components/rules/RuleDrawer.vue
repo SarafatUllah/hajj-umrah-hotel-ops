@@ -32,7 +32,7 @@ const failure = computed(() => {
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(pending)" v-model:open="open" :title="title" :description="description">
+  <AppSlideover v-bind="heldWhile(pending)" v-model:open="open" resize-key="RuleDrawer" :title="title" :description="description">
     <template #body>
       <UForm :state="state" :validate="validate" class="flex flex-col gap-4" @submit="emit('submit')">
         <HotelStamp :hotel="hotel" />

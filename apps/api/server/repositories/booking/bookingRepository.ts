@@ -271,7 +271,7 @@ export class BookingRecordRepository {
         .where(this.#q.cond(bookingRoom, eq(bookingRoom.bookingId, bookingId)))
         .orderBy(sql`length(${room.roomNumber})`, asc(room.roomNumber), asc(bookingRoom.checkIn)),
       this.db.select({ status: bookingGuest.status, n: count() }).from(bookingGuest).where(this.#q.cond(bookingGuest, eq(bookingGuest.bookingId, bookingId))).groupBy(bookingGuest.status),
-      this.#q.select(bookingPriceLine, eq(bookingPriceLine.bookingId, bookingId), { orderBy: [asc(bookingPriceLine.night), asc(bookingPriceLine.kind), asc(bookingPriceLine.roomTypeId)] }),
+      this.#q.select(bookingPriceLine, eq(bookingPriceLine.bookingId, bookingId), { orderBy: [asc(bookingPriceLine.night), asc(bookingPriceLine.kind), asc(bookingPriceLine.roomTypeId), asc(bookingPriceLine.priceAdjustmentHalalas)] }),
     ])
     return {
       rooms: rooms.map(r => ({ ...r, occupancy: r.occupancy as Occupancy, status: r.status as BookingRoomStatus })),

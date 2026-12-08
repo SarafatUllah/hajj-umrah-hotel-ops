@@ -89,7 +89,7 @@ const save = useMutation({
         </tr>
       </tbody>
     </table>
-    <AppSlideover :open="!!editing" :title="editing ? slotLabel(editing, t) : ''" :description="t('guest.editHelp')" @update:open="value => { if (!value) editing = null }">
+    <AppSlideover resize-key="PilgrimsPanel" :open="!!editing" :title="editing ? slotLabel(editing, t) : ''" :description="t('guest.editHelp')" @update:open="value => { if (!value) editing = null }">
       <template #body>
         <UForm :state="details" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
           <GuestFields v-model="details" />

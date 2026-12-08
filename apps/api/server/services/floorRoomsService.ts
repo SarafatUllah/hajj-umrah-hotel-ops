@@ -2,9 +2,9 @@ import type { BaseConfigOrigin } from '@hajj/contracts/constants/inventory'
 import { MAX_BULK_ROOMS } from '@hajj/contracts/constants/inventory'
 import type { UpdateFloorRoomsInput } from '@hajj/contracts/schemas/room'
 import type { FloorRoomsResult } from '@hajj/contracts/types/rooms'
-import { type IsoDate, todayInTimezone } from '@hajj/contracts/utils/dates'
+import { addDays, type IsoDate, todayInTimezone } from '@hajj/contracts/utils/dates'
 import { normalizeRoomNumber } from '@hajj/contracts/utils/roomNumber'
-import { planBaseChange, planRetire } from '../domain/inventory/baseVersions'
+import { planBaseChange } from '../domain/inventory/baseVersions'
 import { extractPgError, translateDbError } from '../errors/dbErrors'
 import { ConflictError, ValidationError } from '../errors/domainError'
 import { hotelRepos, tenantRepos } from '../repositories'
@@ -13,6 +13,7 @@ import type { HotelRow, RoomTypeRow } from '../repositories/tenant'
 import type { AuthContext } from '../security/authContext'
 import type { HotelScope } from '../security/scope'
 import { authorizeHotel } from '../security/authorize'
+import { orgCan } from '../domain/rbac/authorize'
 import { recordAudit } from './audit'
 import { assertBookingsStillFit } from './booking'
 import { calendarOptionsFor } from './calendarOptions'
@@ -54,6 +55,11 @@ export function checkedRoomNumbers(requested: readonly RequestedRoom[]): NewRoom
     throw new ValidationError('DUPLICATE_ROOM_NUMBER', 'Duplicate room numbers within the request', { duplicates: [...duplicates] })
   }
   return rooms
+}
+
+/** Whether the caller sees prices (`rate.view`, as for every rate, or `rate.manage` — who sets a room's price sees it): rooms sent to anyone else leave their own price out. */
+export function seesRoomPrices(ctx: AuthContext): boolean {
+  return orgCan(ctx.authz, 'rate.view') || orgCan(ctx.authz, 'rate.manage')
 }
 
 /** A room's own price is a price: setting one takes `rate.manage` as well (403 otherwise). */
@@ -113,7 +119,7 @@ export async function insertRooms(ctx: AuthContext, hotel: HotelRow, hotelScoped
   const versionsByRoom = new Map(baseVersions.map(v => [v.roomId, [toBaseVersion(v)]]))
   // Rooms created in THIS transaction cannot have blocks yet (room_block_room_fk needs the room first).
   const calendarOptions = await calendarOptionsFor(hotelScoped)
-  return createdRooms.map(r => toRoomListItem({ room: r, floor: floorRow, roomType: typesById.get(r.roomTypeId)!, versions: versionsByRoom.get(r.id) ?? [], overrides: [], periodRefs: new Map(), blocks: [], calendarOptions, asOf }))
+  return createdRooms.map(r => toRoomListItem({ room: r, seesPrices: seesRoomPrices(ctx), floor: floorRow, roomType: typesById.get(r.roomTypeId)!, versions: versionsByRoom.get(r.id) ?? [], overrides: [], periodRefs: new Map(), blocks: [], calendarOptions, asOf }))
 }
 
 /**
@@ -218,7 +224,7 @@ async function removeRoom(ctx: AuthContext, hotel: HotelRow, tx: DbOrTx, scope: 
     await recordAudit(tenant.audit, ctx.identity.userId, { hotelId: hotel.id, entityType: 'room', entityId: room.id, action: 'ROOM_DELETED', before: room, after: null })
     return 'DELETED'
   }
-  if (current.validFrom >= today) {
+  if (notStarted) {
     throw new ConflictError('ROOM_IN_USE', 'The room is not in service yet but is already booked or has tasks, overrides or blocks; it cannot be removed')
   }
   if (await hotelScoped.roomCapacityOverrides.existsEndingOnOrAfter(room.id, today)) {
@@ -228,21 +234,45 @@ async function removeRoom(ctx: AuthContext, hotel: HotelRow, tx: DbOrTx, scope: 
     throw new ConflictError('ROOM_HAS_ACTIVE_BLOCKS', 'This room has an active block from today on; cancel it first')
   }
 
-  let plan: ReturnType<typeof planRetire>
+  const plan = planLeaveFrom(versions, today)
   try {
-    plan = planRetire(versions.map(toBaseVersionRow), today, today)
-  }
-  catch (error) {
-    rethrowAsDomainError(error)
-  }
-  try {
-    await hotelScoped.roomBaseConfigs.closeVersion(plan.close.id, plan.close.validTo)
+    if (plan.dropped.length) await hotelScoped.roomBaseConfigs.deleteStartingOnOrAfter(room.id, today)
+    if (plan.close) await hotelScoped.roomBaseConfigs.closeVersion(plan.close.id, plan.close.validTo)
   }
   catch (error) {
     throw translateDbError(error) ?? error
   }
-  await recordAudit(tenant.audit, ctx.identity.userId, { hotelId: hotel.id, entityType: 'room', entityId: room.id, action: 'ROOM_RETIRED', before: { validTo: null }, after: { validTo: plan.close.validTo }, reason: 'Removed from the floor' })
+  await recordAudit(tenant.audit, ctx.identity.userId, {
+    hotelId: hotel.id,
+    entityType: 'room',
+    entityId: room.id,
+    action: 'ROOM_RETIRED',
+    before: { validTo: plan.served.validTo, scheduledVersions: plan.dropped },
+    after: { validTo: plan.close?.validTo ?? plan.served.validTo },
+    reason: 'Removed from the floor',
+  })
   return 'RETIRED'
+}
+
+interface LeavePlan {
+  /** The last version that has served a night (it starts before `today`). */
+  served: RoomBaseConfigRow
+  /** Set when `served` still covers `today`: it ends the night before. */
+  close: { id: string, validTo: IsoDate } | null
+  /** Versions starting `today` or later (a retype made today, a change scheduled for later): never served, dropped. */
+  dropped: { id: string, validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, sellableCapacity: number }[]
+}
+
+/**
+ * How a room that has served nights leaves inventory from `today`: the version covering today ends the night before,
+ * and every version not started yet is dropped. So a room retyped earlier today (its new version starts today) or
+ * with a capacity change scheduled for later leaves like any other, instead of being refused as "in use".
+ */
+function planLeaveFrom(versions: readonly RoomBaseConfigRow[], today: IsoDate): LeavePlan {
+  const served = versions.filter(v => v.validFrom < today).at(-1)!
+  const dropped = versions.filter(v => v.validFrom >= today).map(v => ({ id: v.id, validFrom: v.validFrom, validTo: v.validTo, physicalBeds: v.physicalBeds, sellableCapacity: v.sellableCapacity }))
+  const coversToday = served.validTo === null || served.validTo >= today
+  return { served, dropped, close: coversToday ? { id: served.id, validTo: addDays(today, -1) } : null }
 }
 
 /**
@@ -264,6 +294,9 @@ export async function updateFloorRooms(ctx: AuthContext, hotelId: string, floorI
     const tenant = tenantRepos(tx, ctx.scope)
     const floorRow = await loadActiveFloorRef(hotelScoped, floorId)
     const today = todayInTimezone(hotel.timezone, ctx.now())
+    // Every room changed, locked up front in ascending id order (as every multi-room writer does), so this can't
+    // deadlock with a capacity or block change taking the same rooms; the per-room locks below are then already held.
+    await hotelScoped.rooms.lockByIds([...retype.map(r => r.roomId), ...(input.prices ?? []).map(p => p.roomId), ...(input.remove ?? [])])
 
     const retyped: string[] = []
     for (const { roomId, roomTypeId } of retype) {

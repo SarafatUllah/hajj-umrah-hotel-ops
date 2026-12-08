@@ -48,6 +48,8 @@ function lifecycleOf(versions: BaseVersion[]): { inServiceFrom: IsoDate, lastNig
 
 export interface RoomDtoRefs {
   room: RoomRow
+  /** The caller may see prices (`rate.view`): else the room's own price difference is left out (`null`). */
+  seesPrices: boolean
   floor: Pick<FloorRow, 'id' | 'level' | 'label'>
   roomType: Pick<RoomTypeRow, 'id' | 'code' | 'name'>
   versions: BaseVersion[]
@@ -72,7 +74,7 @@ export function toRoomListItem(refs: RoomDtoRefs): RoomListItem {
   return {
     id: room.id,
     roomNumber: room.roomNumber,
-    priceAdjustmentHalalas: room.priceAdjustmentHalalas,
+    priceAdjustmentHalalas: refs.seesPrices ? room.priceAdjustmentHalalas : null,
     floor: { id: floor.id, level: floor.level, label: floor.label },
     roomType: { id: roomType.id, code: roomType.code, name: roomType.name },
     features: room.features as RoomFeature[],

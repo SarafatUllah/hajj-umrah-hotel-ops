@@ -39,6 +39,8 @@ watch(open, (isOpen) => {
   const base = props.room.base
   form.value = { mode: 'PERMANENT', effectiveFrom: earliest.value, startDate: tomorrow.value, endDate: '', physicalBeds: base?.physicalBeds ?? 4, doubleBeds: base?.doubleBeds ?? 0, sellableCapacity: base?.sellableCapacity ?? 4, reason: '' }
 })
+// A failure of one way is not shown under the other.
+watch(() => form.value.mode, () => save.reset())
 const modes = computed(() => (['PERMANENT', 'DATES'] as const).map(value => ({ value, label: t(`capacity.mode.${value}`), description: t(`capacity.modeHelp.${value}`) })))
 
 const capacity = (state: typeof form.value) => ({ physicalBeds: state.physicalBeds, doubleBeds: state.doubleBeds, sellableCapacity: state.sellableCapacity, reason: state.reason.trim() || undefined })
@@ -82,7 +84,7 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="t('capacity.changeTitle', { room: room.roomNumber })" :description="t('capacity.changeHelp')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="CapacityDrawer" :title="t('capacity.changeTitle', { room: room.roomNumber })" :description="t('capacity.changeHelp')">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
