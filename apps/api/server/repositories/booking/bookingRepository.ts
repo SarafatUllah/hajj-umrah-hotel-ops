@@ -271,7 +271,7 @@ export class BookingRecordRepository {
         .where(this.#q.cond(bookingRoom, eq(bookingRoom.bookingId, bookingId)))
         .orderBy(sql`length(${room.roomNumber})`, asc(room.roomNumber), asc(bookingRoom.checkIn)),
       this.db.select({ status: bookingGuest.status, n: count() }).from(bookingGuest).where(this.#q.cond(bookingGuest, eq(bookingGuest.bookingId, bookingId))).groupBy(bookingGuest.status),
-      this.#q.select(bookingPriceLine, eq(bookingPriceLine.bookingId, bookingId), { orderBy: [asc(bookingPriceLine.night), asc(bookingPriceLine.kind), asc(bookingPriceLine.roomTypeId)] }),
+      this.#q.select(bookingPriceLine, eq(bookingPriceLine.bookingId, bookingId), { orderBy: [asc(bookingPriceLine.night), asc(bookingPriceLine.kind), asc(bookingPriceLine.roomTypeId), asc(bookingPriceLine.priceAdjustmentHalalas)] }),
     ])
     return {
       rooms: rooms.map(r => ({ ...r, occupancy: r.occupancy as Occupancy, status: r.status as BookingRoomStatus })),
@@ -413,12 +413,12 @@ export class BookingRecordRepository {
   }
 
   /**
-   * v7 §12 add pilgrims: their price lines join the booking's — a night already priced for that kind and room type
-   * keeps its frozen unit price (only the quantity grows), any other is added as priced now. Returns the halalas added.
+   * v7 §12 add pilgrims: their price lines join the booking's — a night already priced for that kind, room type and
+   * room price difference keeps its frozen unit price (only the quantity grows), any other is added as priced now. Returns the halalas added.
    */
   async mergePriceLines(bookingId: string, lines: readonly NewPriceLine[]): Promise<number> {
     if (lines.length === 0) return 0
-    const key = (l: { night: string, kind: string, roomTypeId?: string | null }) => `${l.night}|${l.kind}|${l.roomTypeId ?? ''}`
+    const key = (l: { night: string, kind: string, roomTypeId?: string | null, priceAdjustmentHalalas?: number }) => `${l.night}|${l.kind}|${l.roomTypeId ?? ''}|${l.priceAdjustmentHalalas ?? 0}`
     const existing = new Map((await this.#q.select(bookingPriceLine, eq(bookingPriceLine.bookingId, bookingId))).map(l => [key(l), l]))
     let added = 0
     for (const line of lines) {

@@ -27,7 +27,7 @@ const canBlockHere = computed(() => props.canBlock && !!props.night && props.nig
 </script>
 
 <template>
-  <USlideover :open="!!room && !!night" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="night ? format.date(night, 'long') : ''" @update:open="value => { if (!value) emit('close') }">
+  <AppSlideover resize-key="CalendarCellDrawer" :open="!!room && !!night" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="night ? format.date(night, 'long') : ''" @update:open="value => { if (!value) emit('close') }">
     <template #body>
       <div v-if="room && night && segment" class="flex flex-col gap-5">
         <HotelStamp :hotel="hotel" />
@@ -51,15 +51,15 @@ const canBlockHere = computed(() => props.canBlock && !!props.night && props.nig
           </ul>
         </section>
         <div v-if="segment.sellableCapacity !== null" class="flex flex-col gap-1">
-          <CapacityValue :haji="segment.sellableCapacity" :beds="segment.physicalBeds" class="text-section" />
+          <CapacityValue :haji="segment.sellableCapacity" :beds="segment.physicalBeds" :doubles="segment.doubleBeds" class="text-section" />
           <span class="text-small" :class="season ? 'text-(--season)' : 'text-(--fg-muted)'">{{ season ? t('rooms.seasonSource', { season: season.name }) : t('rooms.normalSource') }}</span>
         </div>
-        <CapacityTimeline :hotel-id="hotel.id" :room-id="room.roomId" :today="hotel.today" />
+        <CapacityCalendar :hotel-id="hotel.id" :room-id="room.roomId" :today="hotel.today" />
         <div class="flex flex-wrap gap-2">
           <UButton v-if="canBlockHere" icon="i-lucide-lock" @click="emit('block', room, night)">{{ t('calendar.blockFrom') }}</UButton>
           <UButton :to="`/hotels/${encodeURIComponent(hotel.code)}/rooms/${room.roomId}`" color="neutral" variant="outline">{{ t('calendar.openRoom') }}</UButton>
         </div>
       </div>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

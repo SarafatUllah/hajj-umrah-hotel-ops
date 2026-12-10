@@ -102,6 +102,10 @@ export const CONSTRAINT_MESSAGES: Record<string, { kind: 'conflict' | 'validatio
   room_block_room_fk: { kind: 'validation', code: 'INVALID_REFERENCE', message: 'The room does not belong to this hotel' },
   // Task 16: check_violation (23514) — kind 'validation'; the generic CONSTRAINT_VIOLATION code, with a specific message.
   room_block_kind_check: { kind: 'validation', code: 'CONSTRAINT_VIOLATION', message: 'Unknown block kind' },
+  // Double beds count among the beds (the services check first; these are the backstop).
+  room_type_double_beds_check: { kind: 'validation', code: 'DOUBLE_BEDS_EXCEED_BEDS', message: 'Double beds are counted among the beds: at most as many as the beds' },
+  room_base_config_double_beds_check: { kind: 'validation', code: 'DOUBLE_BEDS_EXCEED_BEDS', message: 'Double beds are counted among the beds: at most as many as the beds' },
+  room_override_double_beds_check: { kind: 'validation', code: 'DOUBLE_BEDS_EXCEED_BEDS', message: 'Double beds are counted among the beds: at most as many as the beds' },
   room_block_range_check: { kind: 'validation', code: 'CONSTRAINT_VIOLATION', message: 'A block\'s end date must not be before its start date' },
   room_block_reason_check: { kind: 'validation', code: 'CONSTRAINT_VIOLATION', message: 'A block needs a non-blank reason' },
   room_block_ended_early_check: { kind: 'validation', code: 'CONSTRAINT_VIOLATION', message: 'An early end records its time, actor and original end date together' },

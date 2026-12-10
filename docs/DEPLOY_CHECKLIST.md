@@ -99,6 +99,10 @@ deployment on Vercel, Supabase and Cloudflare R2 has its own step-by-step guide,
       their reading and become due for deletion at once, and customers' contact e-mails are trimmed and lower-cased (a
       malformed one is cleared; no code path ever wrote one — `select id, email from customer where email is not null;`
       lists them beforehand). They run with the normal migrations.
+- [ ] Migration `0024_room_price_adjustment` takes an ACCESS EXCLUSIVE lock on `booking_price_line` (its unique
+      constraint is rebuilt) and on `room` (a new column and a check, validated over every row): reads and writes of
+      both tables wait until it commits (seconds on small tables). Run it at a quiet time, with no long-running
+      transaction open on either table (it would wait behind one, and every query of them would queue behind it).
 - [ ] No stored price exceeds 20,000 SAR per unit (`MAX_UNIT_HALALAS` = 2,000,000 halalas in
       `packages/contracts/schemas/bookingRules.ts`: the API refuses higher prices, the database does not). Run
       `select count(*) from rate where amount_halalas > 2000000;`, and the same on `price_quote` and `extra_bed_policy`;

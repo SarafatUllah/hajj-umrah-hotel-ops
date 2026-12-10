@@ -27,6 +27,8 @@ export interface PricedRoom {
   extraBeds: number
   /** The booking already pays for this room (pilgrims added to it): per room it is not charged again. */
   alreadyPaid?: boolean
+  /** The room's own difference from its type's price (halalas, ±; 0 or absent = the type's price). */
+  priceAdjustmentHalalas?: number
 }
 
 export interface PriceLine {
@@ -37,6 +39,8 @@ export interface PriceLine {
   unitAmountHalalas: number
   amountHalalas: number
   vatIncluded: boolean
+  /** The rooms' own price difference this line is for (0 = the type's price). */
+  priceAdjustmentHalalas: number
 }
 
 export interface PricedStay { lines: PriceLine[], totalHalalas: number, source: PriceSource }
@@ -60,9 +64,19 @@ export function unitPriceFor(args: { night: IsoDate, roomTypeId: string, unit: P
 }
 
 /**
+ * A room's own price on top of its type's: the difference is added to a rate (never below zero) but never to a quote,
+ * whose agreed price holds for every room.
+ */
+export function adjustedUnitPrice(price: UnitPrice, priceAdjustmentHalalas: number): UnitPrice {
+  if (price.source === 'QUOTE' || priceAdjustmentHalalas === 0) return price
+  return { ...price, amountHalalas: Math.max(0, price.amountHalalas + priceAdjustmentHalalas) }
+}
+
+/**
  * The frozen per-night price lines of a stay `[checkIn, checkOut)` over the allocated rooms (v7 §8, §16): per
  * person — the seated pilgrims of each room type × the unit price (empty seats are never charged); per room — the
- * rooms of each type; extra beds — per room type at the policy's price. The unit is the quote's when there is one,
+ * rooms of each type; extra beds — per room type at the policy's price. Rooms of a type with their own price
+ * difference get their own lines (one per difference), at the type's price plus that difference. The unit is the quote's when there is one,
  * else `unit` (the booking type's default). The booking's source is QUOTE, else
  * AGENCY_DEFAULT if any night used it, else PUBLIC. Any night without a price makes the whole stay unpriced.
  */
@@ -76,11 +90,17 @@ export function priceStay(args: {
   agencyDefault: boolean
   extraBedPrices: readonly ExtraBedPrice[]
 }): PricedStay | UnpricedStay {
-  const byType = new Map<string, { seats: number, rooms: number, extraBeds: number }>()
+  // Seats and rooms by type and price difference; extra beds by type only (their price is the type's policy).
+  const groups = new Map<string, { roomTypeId: string, adjustment: number, seats: number, rooms: number }>()
+  const extraBedsByType = new Map<string, number>()
   for (const room of args.rooms) {
-    const t = byType.get(room.roomTypeId) ?? { seats: 0, rooms: 0, extraBeds: 0 }
-    byType.set(room.roomTypeId, { seats: t.seats + room.seats, rooms: t.rooms + (room.alreadyPaid ? 0 : 1), extraBeds: t.extraBeds + room.extraBeds })
+    const adjustment = args.quote ? 0 : room.priceAdjustmentHalalas ?? 0
+    const key = `${room.roomTypeId}|${adjustment}`
+    const g = groups.get(key) ?? { roomTypeId: room.roomTypeId, adjustment, seats: 0, rooms: 0 }
+    groups.set(key, { ...g, seats: g.seats + room.seats, rooms: g.rooms + (room.alreadyPaid ? 0 : 1) })
+    extraBedsByType.set(room.roomTypeId, (extraBedsByType.get(room.roomTypeId) ?? 0) + room.extraBeds)
   }
+  const orderedGroups = [...groups.values()].sort((a, b) => a.roomTypeId.localeCompare(b.roomTypeId) || a.adjustment - b.adjustment)
   const lines: PriceLine[] = []
   const missing: UnpricedStay['missing'] = []
   const sources = new Set<PriceSource>()
@@ -91,20 +111,26 @@ export function priceStay(args: {
 
   for (let i = 0; i < nights; i++) {
     const night = addDays(args.checkIn, i)
-    for (const [roomTypeId, totals] of [...byType.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const quantity = kind === 'PERSON' ? totals.seats : totals.rooms
-      const price = quantity > 0 ? unitPriceFor({ night, roomTypeId, unit, rates: args.rates, quote: args.quote, agencyDefault: args.agencyDefault }) : null
-      // Nothing to charge (e.g. only infants in these rooms): no price is needed.
-      if (quantity > 0 && !price) missing.push({ night, roomTypeId, kind: 'RATE' })
-      else if (price) {
-        sources.add(price.source)
-        lines.push({ night, kind, roomTypeId, quantity, unitAmountHalalas: price.amountHalalas, amountHalalas: quantity * price.amountHalalas, vatIncluded: price.vatIncluded })
+    // Each room type in turn: its rooms' lines (one per price difference), then its extra beds.
+    for (const roomTypeId of [...extraBedsByType.keys()].sort((x, y) => x.localeCompare(y))) {
+      for (const { adjustment, seats, rooms } of orderedGroups.filter(g => g.roomTypeId === roomTypeId)) {
+        const quantity = kind === 'PERSON' ? seats : rooms
+        const base = quantity > 0 ? unitPriceFor({ night, roomTypeId, unit, rates: args.rates, quote: args.quote, agencyDefault: args.agencyDefault }) : null
+        // Nothing to charge (e.g. only infants in these rooms): no price is needed.
+        if (quantity > 0 && !base) {
+          if (!missing.some(m => m.night === night && m.roomTypeId === roomTypeId && m.kind === 'RATE')) missing.push({ night, roomTypeId, kind: 'RATE' })
+        }
+        else if (base) {
+          const price = adjustedUnitPrice(base, adjustment)
+          sources.add(price.source)
+          lines.push({ night, kind, roomTypeId, quantity, unitAmountHalalas: price.amountHalalas, amountHalalas: quantity * price.amountHalalas, vatIncluded: price.vatIncluded, priceAdjustmentHalalas: adjustment })
+        }
       }
-      if (totals.extraBeds > 0) {
-        const bed = args.extraBedPrices.find(p => p.roomTypeId === roomTypeId)
-        if (!bed) missing.push({ night, roomTypeId, kind: 'EXTRA_BED' })
-        else lines.push({ night, kind: 'EXTRA_BED', roomTypeId, quantity: totals.extraBeds, unitAmountHalalas: bed.amountHalalas, amountHalalas: totals.extraBeds * bed.amountHalalas, vatIncluded: bed.vatIncluded })
-      }
+      const extraBeds = extraBedsByType.get(roomTypeId) ?? 0
+      if (extraBeds === 0) continue
+      const bed = args.extraBedPrices.find(p => p.roomTypeId === roomTypeId)
+      if (!bed) missing.push({ night, roomTypeId, kind: 'EXTRA_BED' })
+      else lines.push({ night, kind: 'EXTRA_BED', roomTypeId, quantity: extraBeds, unitAmountHalalas: bed.amountHalalas, amountHalalas: extraBeds * bed.amountHalalas, vatIncluded: bed.vatIncluded, priceAdjustmentHalalas: 0 })
     }
   }
   if (missing.length > 0) return { missing }

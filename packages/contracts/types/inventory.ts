@@ -99,24 +99,35 @@ export interface CapacityPeriodDto {
 /** A season as other shapes name it. */
 export interface PeriodRef { id: string, name: string, kind: CapacityPeriodKind, startDate: IsoDate, endDate: IsoDate }
 
-/** Beds and Haji capacity: always the two numbers, never one (§1.4). */
-export interface CapacityValues { physicalBeds: number, sellableCapacity: number }
+/**
+ * Beds and Haji capacity: always the two numbers, never one (§1.4). `doubleBeds` says how many of the beds are double
+ * (a double sleeps two, a single one); the rest are single.
+ */
+export interface CapacityValues { physicalBeds: number, doubleBeds: number, sellableCapacity: number }
 
 export type CapacitySource = 'BASE' | 'PERIOD_OVERRIDE'
 
 /** A room's capacity over consecutive nights, and where it comes from (its normal capacity, or a season). */
 export interface CapacitySegment extends NightRange, CapacityValues { source: CapacitySource, periodId: string | null }
 
-/** A room's capacity over a window (`GET …/rooms/:id/capacity-timeline`); nights out of inventory have no segment. */
+/**
+ * A room's capacity over a window (`GET …/rooms/:id/capacity-timeline`); nights out of inventory have no segment.
+ * The window cuts its first and last segment: `extent` holds their real first and last night (`lastTo: null`: it
+ * never ends), so a part is never shown as starting or ending where only the window does. `null` without segments.
+ * `openedOn`: the room's first night in inventory ever (`null` with no capacity at all) — nights before it are "not
+ * open yet", not "out of inventory".
+ */
 export interface CapacityTimelineResult {
   range: { from: IsoDate, to: IsoDate }
   meta: { today: IsoDate }
+  openedOn: IsoDate | null
   segments: CapacitySegment[]
+  extent: { firstFrom: IsoDate, lastTo: IsoDate | null } | null
   refs: { periods: Record<string, PeriodRef> }
 }
 
 /** One room's seasonal capacity in a season. */
-export interface OverrideListItem { id: string, roomId: string, roomNumber: string, physicalBeds: number, sellableCapacity: number, reason: string | null, createdAt: string }
+export interface OverrideListItem { id: string, roomId: string, roomNumber: string, physicalBeds: number, doubleBeds: number, sellableCapacity: number, reason: string | null, createdAt: string }
 
 /** Why a room the selection named would not take the season's capacity. */
 export type SkipReason = 'NOT_IN_INVENTORY_FOR_PERIOD' | 'ALREADY_OVERRIDDEN'
@@ -137,6 +148,8 @@ export interface CalendarSegment {
   /** Can the room be sold on these nights (in inventory and not covered by a sale-blocking block)? */
   sellable: boolean
   physicalBeds: number | null
+  /** How many of `physicalBeds` are double beds (null out of inventory). */
+  doubleBeds: number | null
   sellableCapacity: number | null
   capacitySource: CapacitySource | null
   periodId: string | null

@@ -74,7 +74,8 @@ export const overrideSelectorSchema = z.union([
 export type OverrideSelector = z.infer<typeof overrideSelectorSchema>
 
 export const overrideSpecSchema = z.union([
-  z.object({ mode: z.literal('ABSOLUTE'), physicalBeds: physicalBedsValue, sellableCapacity: capacityValue }).strict(),
+  // `doubleBeds` left out: the room's own, at most the season's beds (a DELTA adds or removes singles first).
+  z.object({ mode: z.literal('ABSOLUTE'), physicalBeds: physicalBedsValue, doubleBeds: capacityValue.optional(), sellableCapacity: capacityValue }).strict(),
   z.object({ mode: z.literal('DELTA'), deltaBeds: deltaValue, deltaSellable: deltaValue }).strict(),
 ])
 
@@ -94,6 +95,26 @@ export const removeOverridesSchema = z.object({
 }).strict()
 
 export type RemoveOverridesInput = z.infer<typeof removeOverridesSchema>
+
+/**
+ * One room's capacity for some nights only (§28): a season on exactly these dates (an existing one, else a new one
+ * named `name`) with this room's beds and Haji in it. After the last night the room is back on its normal capacity.
+ */
+export const roomCapacityForDatesSchema = z.object({
+  name: requiredText(200),
+  startDate: isoDate,
+  endDate: isoDate,
+  physicalBeds: physicalBedsValue,
+  doubleBeds: capacityValue.optional(),
+  sellableCapacity: capacityValue,
+  reason: safeText(500).optional(),
+}).strict().superRefine((body, ctx) => {
+  if (isValidIsoDate(body.startDate) && isValidIsoDate(body.endDate) && toEpochDay(body.endDate) < toEpochDay(body.startDate)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: '"endDate" must not be before "startDate"' })
+  }
+})
+
+export type RoomCapacityForDatesInput = z.infer<typeof roomCapacityForDatesSchema>
 
 export const capacityTimelineQuerySchema = dateRange
 

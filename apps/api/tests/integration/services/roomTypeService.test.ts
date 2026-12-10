@@ -11,6 +11,7 @@ import {
   activateRoomType,
   createRoomType,
   deactivateRoomType,
+  hotelRoomTypeUsage,
   listRoomTypes,
   updateRoomType,
 } from '../../../server/services/roomTypeService'
@@ -292,5 +293,57 @@ describe('room type audit atomicity', () => {
 
     const rows = await db.select().from(roomType).where(eq(roomType.organizationId, scope.organizationId))
     expect(rows).toEqual([])
+  })
+})
+
+describe('hotelRoomTypeUsage — one hotel\'s rooms per room type (its Room types tab)', () => {
+  async function twoHotels() {
+    const { scope } = await makeOrg(db)
+    const hotelA = await makeHotel(db, scope, { timezone: 'UTC' })
+    const hotelB = await makeHotel(db, scope, { timezone: 'UTC' })
+    const floorA = await makeFloor(db, trustedHotelScope(scope, hotelA.id))
+    const floorB = await makeFloor(db, trustedHotelScope(scope, hotelB.id))
+    const double = await makeRoomType(db, scope)
+    const quad = await makeRoomType(db, scope)
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelA.id), floorA.id, double.id, {}, { validFrom: '2020-01-01', validTo: null })
+    // Retired long ago -> not in inventory tonight.
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelA.id), floorA.id, double.id, {}, { validFrom: '2019-01-01', validTo: '2019-06-01' })
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelB.id), floorB.id, quad.id, {}, { validFrom: '2020-01-01', validTo: null })
+    await makeRoomWithVersion(db, trustedHotelScope(scope, hotelB.id), floorB.id, quad.id, {}, { validFrom: '2020-01-01', validTo: null })
+    return { scope, hotelA, hotelB, double, quad }
+  }
+
+  it('counts only that hotel\'s rooms in inventory tonight, never another hotel\'s', async () => {
+    const { scope, hotelA, hotelB, double, quad } = await twoHotels()
+    const ctx = makeCtx(scope, { permissions: ['room.view'], allHotels: true })
+    expect(await hotelRoomTypeUsage(ctx, hotelA.id)).toEqual({ [double.id]: 1 })
+    expect(await hotelRoomTypeUsage(ctx, hotelB.id)).toEqual({ [quad.id]: 2 })
+  })
+
+  it('is open to the hotel\'s own staff (room.view there), and 404 for a hotel they cannot see', async () => {
+    const { scope, hotelA, hotelB, double } = await twoHotels()
+    const ownStaff = makeCtx(scope, { permissions: ['room.view'], allHotels: false, hotelIds: [hotelA.id] })
+    expect(await hotelRoomTypeUsage(ownStaff, hotelA.id)).toEqual({ [double.id]: 1 })
+    await expect(hotelRoomTypeUsage(ownStaff, hotelB.id)).rejects.toBeInstanceOf(NotFoundError)
+    const noRoomView = makeCtx(scope, { permissions: ['booking.view'], allHotels: false, hotelIds: [hotelA.id] })
+    await expect(hotelRoomTypeUsage(noRoomView, hotelA.id)).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})
+
+describe('room types — single and double beds', () => {
+  it('has no double beds unless said; keeps the layout; refuses more doubles than beds, sent together or alone', async () => {
+    const { scope } = await makeOrg(db)
+    const actor = await makeUser(db, scope)
+    const ctx = makeCtx(scope, { userId: actor.id, permissions: ['room.view', 'room.manage'], allHotels: true })
+
+    expect((await createRoomType(ctx, { ...VALID_CREATE, defaultDoubleBeds: 0 })).defaultDoubleBeds).toBe(0)
+    const double = await createRoomType(ctx, { code: 'DBL-01', name: 'Double Bed Room', defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2, sortOrder: 0 })
+    expect(double).toMatchObject({ defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2 })
+    expect((await listRoomTypes(ctx, {})).find(t => t.id === double.id)?.defaultDoubleBeds).toBe(1)
+
+    await expect(createRoomType(ctx, { code: 'BAD-01', name: 'Bad', defaultPhysicalBeds: 1, defaultDoubleBeds: 2, defaultSellableCapacity: 2, sortOrder: 0 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+    await expect(updateRoomType(ctx, double.id, { defaultDoubleBeds: 2 })).rejects.toMatchObject({ code: 'DOUBLE_BEDS_EXCEED_BEDS' })
+    await expect(updateRoomType(ctx, double.id, { defaultPhysicalBeds: 1, defaultDoubleBeds: 1, defaultSellableCapacity: 2 })).resolves.toMatchObject({ defaultDoubleBeds: 1 })
+    expect(await updateRoomType(ctx, double.id, { defaultPhysicalBeds: 2, defaultDoubleBeds: 2, defaultSellableCapacity: 4 })).toMatchObject({ defaultPhysicalBeds: 2, defaultDoubleBeds: 2, defaultSellableCapacity: 4 })
   })
 })

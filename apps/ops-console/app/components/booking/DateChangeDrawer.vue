@@ -45,7 +45,7 @@ const pending = computed(() => search.isPending.value || apply.isPending.value)
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(pending)" v-model:open="open" :title="t('bookings.changeDates')" :description="t('bookings.changeDatesHelp')" :ui="{ content: 'max-w-2xl' }">
+  <AppSlideover v-bind="heldWhile(pending)" v-model:open="open" resize-key="DateChangeDrawer" :title="t('bookings.changeDates')" :description="t('bookings.changeDatesHelp')" :ui="{ content: 'max-w-2xl' }">
     <template #body>
       <div class="flex flex-col gap-5">
         <HotelStamp :hotel="hotel" />
@@ -72,5 +72,5 @@ const pending = computed(() => search.isPending.value || apply.isPending.value)
         </section>
       </div>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

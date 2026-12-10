@@ -73,7 +73,8 @@ function toggle(id: string, on: boolean): void {
 </script>
 
 <template>
-  <USlideover
+  <AppSlideover
+    resize-key="MoveGuestsDrawer"
     v-bind="heldWhile(move.isPending.value)"
     :open="!!guest"
     :title="t('pilgrims.moveTitle')"
@@ -117,5 +118,5 @@ function toggle(id: string, on: boolean): void {
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

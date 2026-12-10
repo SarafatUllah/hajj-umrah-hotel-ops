@@ -17,7 +17,7 @@ const free = computed(() => (props.room ? Math.max(0, props.room.capacity - prop
 </script>
 
 <template>
-  <USlideover :open="!!room" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="format.date(date, 'long')" @update:open="value => { if (!value) emit('close') }">
+  <AppSlideover resize-key="OccupancyRoomDrawer" :open="!!room" :title="room ? t('rooms.roomNamed', { room: room.roomNumber }) : ''" :description="format.date(date, 'long')" @update:open="value => { if (!value) emit('close') }">
     <template #body>
       <div v-if="room" class="flex flex-col gap-5">
         <HotelStamp :hotel="hotel" />
@@ -41,5 +41,5 @@ const free = computed(() => (props.room ? Math.max(0, props.room.capacity - prop
         <p v-if="free && room.claims.some(c => c.bookingType === 'GROUP' && c.booker.agencyId)" class="text-small text-(--fg-muted)">{{ t('occupancy.groupFree', { count: free }, free) }}</p>
       </div>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

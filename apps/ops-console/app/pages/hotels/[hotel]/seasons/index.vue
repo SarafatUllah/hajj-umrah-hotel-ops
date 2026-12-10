@@ -28,7 +28,7 @@ async function created(season: CapacityPeriodDto): Promise<void> {
 </script>
 
 <template>
-  <HotelFrame :title="t('nav.seasons')">
+  <HotelFrame tab="seasons" :title="t('nav.seasons')">
     <template #actions>
       <UButton v-if="canManage" icon="i-lucide-plus" :disabled="isInactive" @click="creating = true">{{ t('seasons.new') }}</UButton>
     </template>

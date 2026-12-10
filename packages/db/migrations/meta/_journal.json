@@ -162,6 +162,20 @@
       "when": 1793041712050,
       "tag": "0022_customer_email_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795545287047,
+      "tag": "0023_single_and_double_beds",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796725236328,
+      "tag": "0024_room_price_adjustment",
+      "breakpoints": true
     }
   ]
 }

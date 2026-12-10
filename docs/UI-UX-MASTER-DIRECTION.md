@@ -1296,7 +1296,7 @@ An "ended early" block shows "Ended early on 25 Sep (planned until 10 Oct): Repa
 | Calendar | Block rooms for selected nights | bulk block |
 | Season detail | Remove rooms from season | `POST …/capacity-periods/:periodId/overrides/remove` (≤ 1,000, §42-S8) |
 | Floors | Add floors by range | `POST …/floors/bulk` |
-| Rooms | Add rooms by number range | `POST …/rooms/bulk` |
+| Rooms | Add rooms to a floor: how many, the first number, then each room's number and type (`rooms: [{ number, roomTypeId }]`) | `POST …/rooms/bulk` |
 
 Not offered in Phase 1 (no API): bulk retire, bulk capacity change, bulk cancel of blocks, export. Export arrives with reports (`report.export`).
 

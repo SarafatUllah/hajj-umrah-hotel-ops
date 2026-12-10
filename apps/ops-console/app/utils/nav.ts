@@ -33,7 +33,7 @@ export const NAVIGATION: NavGroup[] = [
     { key: 'rooms', icon: 'i-lucide-door-closed', scope: 'hotel', path: 'rooms', permission: 'room.view' },
     { key: 'seasons', icon: 'i-lucide-calendar-range', scope: 'hotel', path: 'seasons', permission: 'room.view' },
     { key: 'blocks', icon: 'i-lucide-lock', scope: 'hotel', path: 'blocks', permission: 'room.view' },
-    { key: 'roomTypes', icon: 'i-lucide-bed-double', scope: 'organization', path: '/room-types', permission: 'room.view' },
+    { key: 'roomTypes', icon: 'i-lucide-bed-double', scope: 'hotel', path: 'room-types', permission: 'room.view' },
   ] },
   { key: 'frontOffice', items: [
     { key: 'bookings', icon: 'i-lucide-notebook-tabs', scope: 'portfolio', path: '/bookings', permission: 'booking.view' },

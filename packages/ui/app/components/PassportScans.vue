@@ -146,7 +146,7 @@ const imageUrl = (scan: PassportScanDto) => `/api${props.base}/passport-scans/${
       </li>
     </ul>
 
-    <USlideover :open="!!reviewing" :title="t('scans.reviewTitle')" :description="t('scans.reviewHelp')" :ui="{ content: 'max-w-2xl' }" @update:open="value => { if (!value) reviewing = null }">
+    <AppSlideover resize-key="PassportScans" :open="!!reviewing" :title="t('scans.reviewTitle')" :description="t('scans.reviewHelp')" :ui="{ content: 'max-w-2xl' }" @update:open="value => { if (!value) reviewing = null }">
       <template #body>
         <div v-if="reviewing" class="flex flex-col gap-4">
           <img :src="imageUrl(reviewing)" :alt="t('scans.imageAlt')" class="max-h-80 w-full rounded-md border border-(--border) object-contain">
@@ -166,6 +166,6 @@ const imageUrl = (scan: PassportScanDto) => `/api${props.base}/passport-scans/${
           </UForm>
         </div>
       </template>
-    </USlideover>
+    </AppSlideover>
   </div>
 </template>

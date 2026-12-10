@@ -51,7 +51,7 @@ const types = computed(() => BOOKING_TYPES.map(value => ({ value, label: t(`book
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(create.isPending.value)" v-model:open="open" :title="t('quotes.new')" :description="t('quotes.newHelp')">
+  <AppSlideover v-bind="heldWhile(create.isPending.value)" v-model:open="open" resize-key="NewQuoteDrawer" :title="t('quotes.new')" :description="t('quotes.newHelp')">
     <template #body>
       <div v-if="created" class="flex flex-col gap-4" role="status">
         <p>{{ t('quotes.created', { ref: created.quote.refNo }) }}</p>
@@ -81,5 +81,5 @@ const types = computed(() => BOOKING_TYPES.map(value => ({ value, label: t(`book
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

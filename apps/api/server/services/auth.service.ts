@@ -3,7 +3,7 @@ import { tenantRepos, type TenantRepos } from '../repositories'
 import type { UserRow } from '../repositories/tenant/userRepository'
 import { beginLoginAttempt, clearLoginAttempt, type LoginRequest } from '../security/loginThrottle'
 import { resolveTenantBySlug } from '../security/tenantResolver'
-import { verifyPassword, TIMING_SAFETY_DUMMY_HASH } from '../utils/password'
+import { verifyPassword, TIMING_SAFETY_DUMMY_HASH } from '../security/password'
 import { normalizeEmail } from '@hajj/contracts/utils/email'
 import { checkSecondFactor } from './twoFactorService'
 

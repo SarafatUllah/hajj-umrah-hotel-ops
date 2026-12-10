@@ -17,6 +17,11 @@ export interface RoomListItem {
   floor: { id: string, level: number, label: string }
   roomType: { id: string, code: string, name: string }
   features: RoomFeature[]
+  /**
+   * The room's own difference from its type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). `null`
+   * when the caller may not see prices (no `rate.view`), like every other price.
+   */
+  priceAdjustmentHalalas: number | null
   asOf: IsoDate
   inInventory: boolean
   /** `inServiceFrom` = the first version's `validFrom`; `lastNight` = the latest version's `validTo` (`null` = open-ended). */
@@ -32,12 +37,18 @@ export interface RoomDetail extends RoomListItem {
   createdAt: string
   updatedAt: string
   /** Full history, oldest first. */
-  baseVersions: Array<{ id: string, validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, sellableCapacity: number, origin: BaseConfigOrigin, reason: string | null, createdAt: string }>
+  baseVersions: Array<{ id: string, validFrom: IsoDate, validTo: IsoDate | null, physicalBeds: number, doubleBeds: number, sellableCapacity: number, origin: BaseConfigOrigin, reason: string | null, createdAt: string }>
   /** Every season this room has its own capacity in. */
-  seasons: Array<{ overrideId: string, period: PeriodRef & { phase: PeriodPhase }, physicalBeds: number, sellableCapacity: number }>
+  seasons: Array<{ overrideId: string, period: PeriodRef & { phase: PeriodPhase }, physicalBeds: number, doubleBeds: number, sellableCapacity: number }>
 }
 
 export type RoomListPage = Page<RoomListItem>
+
+/**
+ * What `PUT …/floors/:floorId/rooms` did: rooms created, retyped, given another price, deleted outright (never used)
+ * and retired from today.
+ */
+export interface FloorRoomsResult { created: RoomListItem[], retyped: string[], repriced: string[], deleted: string[], retired: string[] }
 
 export type { BlockPhase }
 

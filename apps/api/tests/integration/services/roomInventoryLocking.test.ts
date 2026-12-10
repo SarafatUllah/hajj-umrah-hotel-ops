@@ -414,7 +414,7 @@ describe('changeBaseConfig vs retireRoom on the same room (room-row lock, both a
     ])
     const audits = await auditActions(hotel.id)
     expect(audits.filter(a => a.action === 'ROOM_BASE_CHANGED').map(a => ({ entityId: a.entityId, before: a.beforeData, after: a.afterData }))).toEqual([
-      { entityId: room.id, before: { validTo: null, physicalBeds: 4, sellableCapacity: 4 }, after: { validFrom: '2026-11-01', physicalBeds: 6, sellableCapacity: 5 } },
+      { entityId: room.id, before: { validTo: null, physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }, after: { validFrom: '2026-11-01', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 5 } },
     ])
     // The retirement closed the version the base change opened — it saw the committed change, not the stale pre-change row.
     expect(audits.filter(a => a.action === 'ROOM_RETIRED').map(a => ({ entityId: a.entityId, before: a.beforeData, after: a.afterData }))).toEqual([

@@ -51,12 +51,12 @@ const base = computed(() => `/hotels/${encodeURIComponent(hotel.value?.code ?? '
         <USkeleton v-else-if="!detail.data.value" class="h-24" />
         <ol v-else-if="needsSetup" class="flex list-decimal flex-col gap-2 ps-5">
           <li><span :class="{ 'line-through text-(--fg-muted)': detail.data.value.floorCount }">{{ t('hotel.setup.floors') }}</span> <NuxtLink v-if="!detail.data.value.floorCount" :to="`${base}/floors`" class="text-(--primary) hover:underline">{{ t('hotel.setup.go') }}</NuxtLink></li>
-          <li><span :class="{ 'line-through text-(--fg-muted)': detail.data.value.roomCount }">{{ t('hotel.setup.rooms') }}</span></li>
+          <li><span :class="{ 'line-through text-(--fg-muted)': detail.data.value.roomCount }">{{ t('hotel.setup.rooms') }}</span> <NuxtLink v-if="detail.data.value.floorCount && !detail.data.value.roomCount" :to="`${base}/floors`" class="text-(--primary) hover:underline">{{ t('hotel.setup.go') }}</NuxtLink></li>
           <li>{{ t('hotel.setup.seasons') }}</li>
         </ol>
         <dl v-else class="grid grid-cols-2 gap-3">
           <div><dt class="text-small text-(--fg-muted)">{{ t('hotel.floors') }}</dt><dd class="tabular"><NuxtLink :to="`${base}/floors`" class="hover:underline">{{ detail.data.value.floorCount ?? '—' }}</NuxtLink></dd></div>
-          <div><dt class="text-small text-(--fg-muted)">{{ t('hotel.rooms') }}</dt><dd class="tabular">{{ detail.data.value.roomCount ?? '—' }}</dd></div>
+          <div><dt class="text-small text-(--fg-muted)">{{ t('hotel.rooms') }}</dt><dd class="tabular"><NuxtLink :to="`${base}/rooms`" class="hover:underline">{{ detail.data.value.roomCount ?? '—' }}</NuxtLink></dd></div>
         </dl>
       </section>
 

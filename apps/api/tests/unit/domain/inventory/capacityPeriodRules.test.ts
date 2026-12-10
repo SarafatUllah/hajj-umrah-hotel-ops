@@ -43,12 +43,22 @@ describe('capacity period rules', () => {
     expect(code(() => assertPeriodDeletable(hajj, 0, '2027-05-01'))).toBe('PERIOD_STARTED')
   })
   it('ABSOLUTE and DELTA override values, with range validation', () => {
-    const base = { physicalBeds: 4, sellableCapacity: 4 }
-    expect(computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 6, sellableCapacity: 6 }, base)).toEqual({ physicalBeds: 6, sellableCapacity: 6 })
-    expect(computeOverrideValues({ mode: 'DELTA', deltaBeds: 2, deltaSellable: 2 }, base)).toEqual({ physicalBeds: 6, sellableCapacity: 6 })
-    expect(computeOverrideValues({ mode: 'DELTA', deltaBeds: 2, deltaSellable: 1 }, base)).toEqual({ physicalBeds: 6, sellableCapacity: 5 })
+    const base = { physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }
+    expect(computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 6, sellableCapacity: 6 }, base)).toEqual({ physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6 })
+    expect(computeOverrideValues({ mode: 'DELTA', deltaBeds: 2, deltaSellable: 2 }, base)).toEqual({ physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6 })
+    expect(computeOverrideValues({ mode: 'DELTA', deltaBeds: 2, deltaSellable: 1 }, base)).toEqual({ physicalBeds: 6, doubleBeds: 0, sellableCapacity: 5 })
     expect(code(() => computeOverrideValues({ mode: 'DELTA', deltaBeds: -4, deltaSellable: 0 }, base))).toBe('OVERRIDE_OUT_OF_RANGE')
     expect(code(() => computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 31, sellableCapacity: 5 }, base))).toBe('OVERRIDE_OUT_OF_RANGE')
     expect(code(() => computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 5, sellableCapacity: -1 }, base))).toBe('OVERRIDE_OUT_OF_RANGE')
+  })
+
+  it('a season keeps the room\'s double beds (a DELTA adds or removes single beds) unless it names them', () => {
+    const twin = { physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3 } // 1 double + 1 single
+    expect(computeOverrideValues({ mode: 'DELTA', deltaBeds: 2, deltaSellable: 2 }, twin)).toEqual({ physicalBeds: 4, doubleBeds: 1, sellableCapacity: 5 })
+    expect(computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 3, sellableCapacity: 4 }, twin)).toEqual({ physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 })
+    expect(computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 3, doubleBeds: 2, sellableCapacity: 5 }, twin)).toEqual({ physicalBeds: 3, doubleBeds: 2, sellableCapacity: 5 })
+    // Fewer beds than doubles: the doubles left are at most the beds.
+    expect(computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 1, sellableCapacity: 2 }, { physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 })).toEqual({ physicalBeds: 1, doubleBeds: 1, sellableCapacity: 2 })
+    expect(code(() => computeOverrideValues({ mode: 'ABSOLUTE', physicalBeds: 2, doubleBeds: 3, sellableCapacity: 4 }, twin))).toBe('DOUBLE_BEDS_EXCEED_BEDS')
   })
 })

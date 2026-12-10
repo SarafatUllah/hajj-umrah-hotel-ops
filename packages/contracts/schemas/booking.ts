@@ -3,6 +3,7 @@ import { BOOKING_STATUSES, BOOKING_TYPES, CHILD_SIDES, HOTEL_TASK_STATUSES, OCCU
 import { isoDate, pagination, safeText, uuid } from './common'
 import { leadPilgrimSchema } from './guest'
 import { addStayDateIssues } from './stay'
+import { RECEIPT_CODE_PATTERN } from '../utils/receiptLink'
 
 /** The most seated pilgrims in one booking (two 300-pilgrim sides; keeps the allocator well under 100 ms per side). */
 export const MAX_BOOKING_PILGRIMS = 600
@@ -82,7 +83,7 @@ export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>
 
 /** `POST /api/check-in/lookup` (v7 §17): the receipt's QR code content (24 random bytes, base64url). */
 export const checkInLookupSchema = z.object({
-  receiptToken: z.string().regex(/^[\w-]{32}$/, 'This is not a receipt code'),
+  receiptToken: z.string().regex(RECEIPT_CODE_PATTERN, 'This is not a receipt code'),
 }).strict()
 export type CheckInLookupInput = z.infer<typeof checkInLookupSchema>
 

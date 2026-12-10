@@ -71,7 +71,7 @@ const dialog = computed(() => {
 </script>
 
 <template>
-  <HotelFrame :title="season.data.value?.name ?? t('nav.seasons')">
+  <HotelFrame tab="seasons" :title="season.data.value?.name ?? t('nav.seasons')">
     <template #actions>
       <template v-if="season.data.value && canManage">
         <UButton v-if="phase === 'FUTURE'" :to="`${base}/seasons/${periodId}/apply`" icon="i-lucide-layers-plus">{{ t('seasons.apply') }}</UButton>
@@ -118,7 +118,7 @@ const dialog = computed(() => {
               <tr v-for="room in rooms.data.value" :key="room.id">
                 <td v-if="phase === 'FUTURE' && canManage" class="px-3 py-2"><UCheckbox :model-value="selected.has(room.id)" :aria-label="t('rooms.selectRoom', { room: room.roomNumber })" @update:model-value="value => toggle(room.id, !!value)" /></td>
                 <td class="px-4 py-2 font-semibold tabular"><NuxtLink :to="`${base}/rooms/${room.roomId}`" class="hover:underline" dir="ltr">{{ room.roomNumber }}</NuxtLink></td>
-                <td class="px-4 py-2"><CapacityValue :haji="room.sellableCapacity" :beds="room.physicalBeds" /></td>
+                <td class="px-4 py-2"><CapacityValue :haji="room.sellableCapacity" :beds="room.physicalBeds" :doubles="room.doubleBeds" /></td>
                 <td class="px-4 py-2 text-small text-(--fg-muted)"><bdi>{{ room.reason ?? '—' }}</bdi></td>
               </tr>
             </tbody>

@@ -9,7 +9,7 @@ import { beginLoginAttempt, clearLoginAttempt, type LoginRequest } from '../../s
 import { consumeRateLimit, RATE_LIMITS } from '../../security/rateLimit'
 import { resolveTenantBySlug } from '../../security/tenantResolver'
 import { useDb } from '../../utils/db'
-import { hashPassword, TIMING_SAFETY_DUMMY_HASH, verifyPassword } from '../../utils/password'
+import { hashPassword, TIMING_SAFETY_DUMMY_HASH, verifyPassword } from '../../security/password'
 import { normalizeLicenseNo } from '../../domain/accounts/agencyRules'
 import { recordAudit } from '../audit'
 import { toAgencyDto, toAgencyUserDto } from './agencyDto'

@@ -171,9 +171,9 @@ describe('boundaries (test group 3)', () => {
 
     const timeline = await getRoomCapacityTimeline(ctx, hotel.id, room401.id, { from: '2028-01-25', to: '2028-03-05' })
     expect(timeline.segments).toEqual([
-      { from: '2028-01-25', to: '2028-01-31', physicalBeds: 4, sellableCapacity: 4, source: 'BASE', periodId: null },
-      { from: '2028-02-01', to: '2028-03-01', physicalBeds: 5, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: period.id },
-      { from: '2028-03-02', to: '2028-03-05', physicalBeds: 4, sellableCapacity: 4, source: 'BASE', periodId: null },
+      { from: '2028-01-25', to: '2028-01-31', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null },
+      { from: '2028-02-01', to: '2028-03-01', physicalBeds: 5, doubleBeds: 0, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: period.id },
+      { from: '2028-03-02', to: '2028-03-05', physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4, source: 'BASE', periodId: null },
     ])
     // 02-29 (the leap day itself) falls inside the single override segment above, proving it is included.
     const leapDaySegment = timeline.segments.find(s => s.from <= '2028-02-29' && s.to >= '2028-02-29')
@@ -210,7 +210,7 @@ describe('history (test group 4)', () => {
     expect(dto.phase).toBe('ENDED')
 
     const timeline = await getRoomCapacityTimeline(ctx, hotel.id, room401.id, { from: '2027-06-01', to: '2027-06-30' })
-    expect(timeline.segments).toEqual([{ from: '2027-06-01', to: '2027-06-30', physicalBeds: 6, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: period.id }])
+    expect(timeline.segments).toEqual([{ from: '2027-06-01', to: '2027-06-30', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: period.id }])
   })
 
   it('editing an ENDED period\'s dates -> 409 PERIOD_ENDED; renaming and notes -> 200', async () => {
@@ -384,7 +384,7 @@ describe('DELTA mode uses base at period start (test group 7)', () => {
     await changeBaseConfig(ctx, hotel.id, room401.id, { effectiveFrom: '2027-06-01', physicalBeds: 10, sellableCapacity: 10 })
 
     const timeline = await getRoomCapacityTimeline(ctx, hotel.id, room401.id, { from: '2027-06-01', to: '2027-06-15' })
-    expect(timeline.segments).toEqual([{ from: '2027-06-01', to: '2027-06-15', physicalBeds: 6, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: period.id }])
+    expect(timeline.segments).toEqual([{ from: '2027-06-01', to: '2027-06-15', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 5, source: 'PERIOD_OVERRIDE', periodId: period.id }])
   })
 
   it('a DELTA producing an out-of-range result -> 422 OVERRIDE_OUT_OF_RANGE, nothing written', async () => {
@@ -705,7 +705,7 @@ describe('preview (test group 15, S6)', () => {
     const period = await createCapacityPeriod(ctx, hotel.id, { name: 'Preview Period', kind: 'HAJJ', startDate: '2027-05-01', endDate: '2027-07-31' })
 
     const result = await preview(ctx, hotel.id, period.id, { selector: { roomIds: [room401.id] }, spec: { mode: 'ABSOLUTE', physicalBeds: 6, sellableCapacity: 6 } })
-    expect(result.applied).toEqual([{ roomId: room401.id, roomNumber: '401', before: { physicalBeds: 4, sellableCapacity: 4 }, after: { physicalBeds: 6, sellableCapacity: 6 } }])
+    expect(result.applied).toEqual([{ roomId: room401.id, roomNumber: '401', before: { physicalBeds: 4, doubleBeds: 0, sellableCapacity: 4 }, after: { physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6 } }])
     expect(result.skipped).toEqual([])
     expect(result.totals).toEqual({ rooms: 1, bedsBefore: 4, bedsAfter: 6, sellableBefore: 4, sellableAfter: 6 })
     expect(result.hotelTotals).toEqual({ roomsInInventory: 1, sellableBefore: 4, sellableDuring: 6 })
@@ -974,7 +974,7 @@ describe('room DTOs show real season data (test group 19, S5 integration)', () =
     expect(outside.refs.periods).toEqual({})
 
     const straddling = await getRoomCapacityTimeline(ctx, hotel.id, room401.id, { from: '2027-07-25', to: '2027-08-10' })
-    expect(straddling.segments).toEqual([{ from: '2027-07-25', to: '2027-07-31', physicalBeds: 6, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: period.id }])
+    expect(straddling.segments).toEqual([{ from: '2027-07-25', to: '2027-07-31', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, source: 'PERIOD_OVERRIDE', periodId: period.id }])
     expect(Object.keys(straddling.refs.periods)).toEqual([period.id])
   })
 })
@@ -1232,5 +1232,32 @@ describe('period date edits keep every override covered by base inventory (N1)',
     findSpy.mockClear()
     await updateCapacityPeriod(ctx, hotel.id, period.id, { notes: 'locked' })
     expect(findSpy.mock.calls[0]).toEqual([period.id, { forUpdate: true }])
+  })
+})
+
+describe('single and double beds in a season', () => {
+  it('a DELTA adds single beds and keeps the room\'s doubles; an ABSOLUTE sets the exact layout; the timeline and room show it', async () => {
+    const { scope } = await makeOrg(db)
+    const { hotel, floor, roomType } = await setupHotel(scope)
+    const ctx = fullCtx(scope, hotel.id)
+    // 1 double + 1 single, sleeping 3.
+    const twin = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '402', inServiceFrom: '2025-01-01', physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3, features: [] })
+    const other = await createRoom(ctx, hotel.id, { floorId: floor.id, roomTypeId: roomType.id, roomNumber: '403', inServiceFrom: '2025-01-01', physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3, features: [] })
+
+    const hajj = await createCapacityPeriod(ctx, hotel.id, { name: 'Hajj 2027', kind: 'HAJJ', startDate: '2027-05-01', endDate: '2027-07-31' })
+    const deltaInput = { selector: { roomIds: [twin.id] }, spec: { mode: 'DELTA' as const, deltaBeds: 1, deltaSellable: 1 } }
+    expect((await preview(ctx, hotel.id, hajj.id, deltaInput)).applied).toEqual([expect.objectContaining({ before: { physicalBeds: 2, doubleBeds: 1, sellableCapacity: 3 }, after: { physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 } })])
+    await apply(ctx, hotel.id, hajj.id, deltaInput)
+    const exactInput = { selector: { roomIds: [other.id] }, spec: { mode: 'ABSOLUTE' as const, physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 } }
+    expect((await preview(ctx, hotel.id, hajj.id, exactInput)).applied[0]?.after).toEqual({ physicalBeds: 2, doubleBeds: 2, sellableCapacity: 4 })
+    await apply(ctx, hotel.id, hajj.id, exactInput)
+
+    const timeline = await getRoomCapacityTimeline(ctx, hotel.id, twin.id, { from: '2027-04-30', to: '2027-08-01' })
+    expect(timeline.segments.map(s => [s.from, s.physicalBeds, s.doubleBeds, s.sellableCapacity, s.source])).toEqual([
+      ['2027-04-30', 2, 1, 3, 'BASE'],
+      ['2027-05-01', 3, 1, 4, 'PERIOD_OVERRIDE'],
+      ['2027-08-01', 2, 1, 3, 'BASE'],
+    ])
+    expect((await getRoom(ctx, hotel.id, other.id)).seasons.map(s => [s.physicalBeds, s.doubleBeds, s.sellableCapacity])).toEqual([[2, 2, 4]])
   })
 })

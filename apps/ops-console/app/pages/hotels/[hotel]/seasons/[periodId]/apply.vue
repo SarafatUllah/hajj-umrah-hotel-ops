@@ -74,13 +74,15 @@ const floorItems = computed(() => [{ value: ALL, label: t('rooms.allFloors') }, 
 const typeItems = computed(() => [{ value: ALL, label: t('rooms.allTypes') }, ...types.items.value])
 
 // 2. Set capacity.
-const spec = ref({ mode: 'DELTA' as 'ABSOLUTE' | 'DELTA', physicalBeds: 6, sellableCapacity: 6, deltaBeds: 2, deltaSellable: 2, reason: '' })
+// ABSOLUTE sets the exact beds, single and double, of every room chosen; DELTA adds or removes single beds.
+const spec = ref({ mode: 'DELTA' as 'ABSOLUTE' | 'DELTA', physicalBeds: 6, doubleBeds: 0, sellableCapacity: 6, deltaBeds: 2, deltaSellable: 2, reason: '' })
+const bedsOf = useBeds()
 const modes = computed(() => [
   { value: 'ABSOLUTE', label: t('seasons.absolute') },
   { value: 'DELTA', label: t('seasons.delta'), description: t('seasons.deltaHelp') },
 ])
 const specBody = () => (spec.value.mode === 'ABSOLUTE'
-  ? { mode: 'ABSOLUTE' as const, physicalBeds: spec.value.physicalBeds, sellableCapacity: spec.value.sellableCapacity }
+  ? { mode: 'ABSOLUTE' as const, physicalBeds: spec.value.physicalBeds, doubleBeds: spec.value.doubleBeds, sellableCapacity: spec.value.sellableCapacity }
   : { mode: 'DELTA' as const, deltaBeds: spec.value.deltaBeds, deltaSellable: spec.value.deltaSellable })
 
 // 3. Impact: the server's preview of the choice on screen, asked a moment after it stops changing — once there is one
@@ -152,7 +154,7 @@ function applyShown(): void {
                 <UCheckbox :model-value="selected.has(room.id)" :aria-label="t('rooms.selectRoom', { room: room.roomNumber })" @update:model-value="value => toggle(room.id, !!value)" />
                 <span class="w-16 font-semibold tabular" dir="ltr">{{ room.roomNumber }}</span>
                 <span class="flex-1 text-small"><bdi>{{ room.roomType.name }}</bdi> · <bdi>{{ room.floor.label }}</bdi></span>
-                <CapacityValue :haji="room.effective?.sellableCapacity" :beds="room.effective?.physicalBeds" class="text-small" />
+                <CapacityValue :haji="room.effective?.sellableCapacity" :beds="room.effective?.physicalBeds" :doubles="room.effective?.doubleBeds" class="text-small" />
               </li>
             </ul>
             <p class="text-small" role="status">{{ t('rooms.selected', { count: selected.size }, selected.size) }}</p>
@@ -163,10 +165,7 @@ function applyShown(): void {
           <section aria-labelledby="spec-heading" class="surface-panel flex flex-col gap-3 p-5">
             <h2 id="spec-heading" class="text-section">{{ t('seasons.step2') }}</h2>
             <URadioGroup v-model="spec.mode" :items="modes" />
-            <div v-if="spec.mode === 'ABSOLUTE'" class="grid grid-cols-2 gap-3">
-              <UFormField :label="t('capacity.bedsLabel')"><UInputNumber v-model="spec.physicalBeds" :min="1" :max="30" class="w-full" /></UFormField>
-              <UFormField :label="t('capacity.hajiLabel')"><UInputNumber v-model="spec.sellableCapacity" :min="0" :max="30" class="w-full" /></UFormField>
-            </div>
+            <BedsFields v-if="spec.mode === 'ABSOLUTE'" v-model:beds="spec.physicalBeds" v-model:doubles="spec.doubleBeds" v-model:haji="spec.sellableCapacity" />
             <div v-else class="grid grid-cols-2 gap-3">
               <UFormField :label="t('seasons.moreBeds')"><UInputNumber v-model="spec.deltaBeds" :min="-30" :max="30" class="w-full" /></UFormField>
               <UFormField :label="t('seasons.moreHaji')"><UInputNumber v-model="spec.deltaSellable" :min="-30" :max="30" class="w-full" /></UFormField>
@@ -196,7 +195,7 @@ function applyShown(): void {
               </ul>
               <ul class="flex max-h-48 flex-col gap-0.5 overflow-y-auto text-small">
                 <li v-for="change in shownPreview.applied.slice(0, SHOWN_CHANGES)" :key="change.roomId" class="tabular">
-                  <span dir="ltr">{{ change.roomNumber }}</span>: {{ t('seasons.roomChange', { haji: change.before.sellableCapacity, newHaji: change.after.sellableCapacity, beds: change.before.physicalBeds, newBeds: change.after.physicalBeds }) }}
+                  <span dir="ltr">{{ change.roomNumber }}</span>: {{ t('seasons.roomChange', { haji: change.before.sellableCapacity, newHaji: change.after.sellableCapacity, beds: bedsOf(change.before.physicalBeds, change.before.doubleBeds), newBeds: bedsOf(change.after.physicalBeds, change.after.doubleBeds) }) }}
                 </li>
               </ul>
               <UTooltip :text="isInactive ? t('hotel.inactiveReason') : undefined" :disabled="!isInactive">

@@ -146,6 +146,7 @@ encrypts without checking the certificate — use it only if verifying cannot be
    APP_ENV=demo
    DEMO_SIGN_IN_ENABLED=true
    NUXT_PUBLIC_ORGANIZATION_SLUG=demo
+   NUXT_PUBLIC_OPS_CONSOLE_URL=https://ops-hajj-umrah.vercel.app
    DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres
    DATABASE_SSL=verify
    DATABASE_SSL_CA=<the certificate of step 1.3 on one line: the output of the awk command below>

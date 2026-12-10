@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capacitySegments, effectiveCapacityAt, findOverlaps, minSellableOverStay, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
+import { assertBedLayout, capacitySegments, effectiveCapacityAt, findOverlaps, keptDoubleBeds, minSellableOverStay, segmentsExtent, type BaseVersion, type CapacityOverride } from '../../../../server/domain/inventory/capacity'
 import { baseHotelAverage, combineAverages, dateEffectiveHotelAverage, formatRatio, makeAverage, rangeEffectiveAverage, type RoomCapacityInput } from '../../../../server/domain/inventory/averages'
 import { makeRange } from '@hajj/contracts/utils/dates'
 
@@ -58,6 +58,57 @@ describe('versioned base configuration', () => {
     expect(capacitySegments(gappy, [], makeRange('2027-05-01', '2027-05-31'))).toEqual([
       { from: '2027-05-10', to: '2027-05-20', physicalBeds: 3, sellableCapacity: 3, source: 'BASE', periodId: null },
     ])
+  })
+})
+
+describe('single and double beds', () => {
+  it('a change of bed layout alone is a change of capacity (its own segment)', () => {
+    const versions: BaseVersion[] = [
+      { validFrom: '2027-01-01', validTo: '2027-01-31', physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 },
+      { validFrom: '2027-02-01', validTo: null, physicalBeds: 2, doubleBeds: 1, sellableCapacity: 2 },
+    ]
+    expect(capacitySegments(versions, [], makeRange('2027-01-15', '2027-02-15')).map(s => [s.from, s.to, s.physicalBeds, s.doubleBeds])).toEqual([
+      ['2027-01-15', '2027-01-31', 2, 0],
+      ['2027-02-01', '2027-02-15', 2, 1],
+    ])
+  })
+  it('a season\'s layout wins over the normal one on its nights', () => {
+    const o: CapacityOverride = { periodId: 'hajj', validFrom: '2027-05-01', validTo: '2027-07-31', physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 }
+    expect(effectiveCapacityAt([{ validFrom: '2025-01-01', validTo: null, physicalBeds: 2, doubleBeds: 0, sellableCapacity: 2 }], [o], '2027-06-01')).toMatchObject({ physicalBeds: 3, doubleBeds: 1, sellableCapacity: 4 })
+  })
+  it('double beds count among the beds', () => {
+    expect(() => assertBedLayout(2, 2)).not.toThrow()
+    expect(() => assertBedLayout(2, 3)).toThrow(/at most as many as the beds/)
+    expect(() => assertBedLayout(2, -1)).toThrow()
+    expect(keptDoubleBeds(2, 1)).toBe(1)
+    expect(keptDoubleBeds(1, 4)).toBe(1)
+  })
+})
+
+describe('segmentsExtent (the window cuts the first and last segment, never the real capacity)', () => {
+  // D-01: 3 Haji on its first night, 2 Haji from the next one with no end.
+  const d01: BaseVersion[] = [
+    { validFrom: '2026-11-22', validTo: '2026-11-22', physicalBeds: 2, sellableCapacity: 3 },
+    { validFrom: '2026-11-23', validTo: null, physicalBeds: 2, sellableCapacity: 2 },
+  ]
+
+  it('an open-ended normal capacity never ends, whichever window shows it', () => {
+    expect(segmentsExtent(d01, [], makeRange('2026-09-25', '2027-10-29'))).toEqual({ firstFrom: '2026-11-22', lastTo: null })
+    // "Later": the window starts months after the capacity did, which is not when it began.
+    expect(segmentsExtent(d01, [], makeRange('2027-03-26', '2028-04-28'))).toEqual({ firstFrom: '2026-11-23', lastTo: null })
+  })
+
+  it('a segment cut by the window reports its real first and last night', () => {
+    const o = [hajj2027()]
+    expect(segmentsExtent(base44, o, makeRange('2027-06-01', '2027-06-30'))).toEqual({ firstFrom: '2027-05-01', lastTo: '2027-07-31' })
+    expect(segmentsExtent(base44, o, makeRange('2027-03-01', '2027-06-15'))).toEqual({ firstFrom: '2025-01-01', lastTo: '2027-07-31' })
+    expect(segmentsExtent(base44, o, makeRange('2027-07-15', '2027-09-30'))).toEqual({ firstFrom: '2027-05-01', lastTo: null })
+  })
+
+  it('a retired room\'s capacity ends on its last night; nothing in the window, no extent', () => {
+    const retired: BaseVersion[] = [{ validFrom: '2025-01-01', validTo: '2027-12-31', physicalBeds: 4, sellableCapacity: 4 }]
+    expect(segmentsExtent(retired, [], makeRange('2027-01-01', '2027-03-31'))).toEqual({ firstFrom: '2025-01-01', lastTo: '2027-12-31' })
+    expect(segmentsExtent(retired, [], makeRange('2028-01-01', '2028-03-31'))).toBeNull()
   })
 })
 

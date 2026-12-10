@@ -102,7 +102,7 @@ const kinds = computed(() => BLOCK_KINDS.map(kind => ({
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="t('blocks.title')" :description="t('blocks.help')" :ui="{ content: 'max-w-xl' }">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="BlockDrawer" :title="t('blocks.title')" :description="t('blocks.help')" :ui="{ content: 'max-w-xl' }">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-5" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
@@ -169,5 +169,5 @@ const kinds = computed(() => BLOCK_KINDS.map(kind => ({
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

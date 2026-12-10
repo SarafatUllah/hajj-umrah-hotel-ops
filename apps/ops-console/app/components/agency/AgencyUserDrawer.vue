@@ -28,7 +28,7 @@ watch(open, (isOpen) => {
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(add.isPending.value)" v-model:open="open" :title="t('agencies.addUser')" :description="t('agencies.addUserHelp')">
+  <AppSlideover v-bind="heldWhile(add.isPending.value)" v-model:open="open" resize-key="AgencyUserDrawer" :title="t('agencies.addUser')" :description="t('agencies.addUserHelp')">
     <template #body>
       <UForm :state="form" :validate="validate" class="flex flex-col gap-4" @submit="add.mutate()">
         <AgencyUserFields v-model="form" />
@@ -39,5 +39,5 @@ watch(open, (isOpen) => {
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

@@ -9,7 +9,7 @@ import type {
   UpdateCapacityPeriodInput,
 } from '@hajj/contracts/schemas/capacityPeriod'
 import { InvalidRangeError, type IsoDate, maxIsoDate, minIsoDate, type NightRange, rangeLength, todayInTimezone } from '@hajj/contracts/utils/dates'
-import { type BaseVersion, baseCapacityAt, capacitySegments, effectiveCapacityAt } from '../domain/inventory/capacity'
+import { type BaseVersion, baseCapacityAt, capacitySegments, effectiveCapacityAt, segmentsExtent } from '../domain/inventory/capacity'
 import { assertOverridesChangeable, assertPeriodDeletable, assertPeriodPatchAllowed, assertPeriodRange, computeOverrideValues, periodPhase } from '../domain/inventory/capacityPeriodRules'
 import { InventoryRuleError } from '../domain/inventory/rules'
 import { extractPgError, translateDbError } from '../errors/dbErrors'
@@ -36,7 +36,7 @@ export type { CapacityPeriodDto }
  * existing `startDate`) that only `assertPeriodRange` itself can detect — without this branch it
  * would leak as an unhandled 500 instead of a 422. Anything else is rethrown unchanged.
  */
-function rethrowAsDomainError(error: unknown): never {
+export function rethrowAsDomainError(error: unknown): never {
   if (error instanceof InventoryRuleError) {
     throw error.kind === 'conflict' ? new ConflictError(error.code, error.message) : new ValidationError(error.code, error.message)
   }
@@ -509,52 +509,63 @@ export async function applyOverrides(ctx: AuthContext, hotelId: string, periodId
 
   return ctx.db.transaction(async (tx) => {
     const hotelScoped = hotelRepos(tx, scope)
-    const tenant = tenantRepos(tx, ctx.scope)
     // Period row lock FIRST (same position as in updateCapacityPeriod): a concurrent date edit of this
     // period either committed before this read (and `period` carries its new dates) or waits for this
     // transaction — it can never cascade dates onto an override this apply has not validated.
     const period = await loadPeriodInScope(hotelScoped, periodId, { forUpdate: true })
-    const today = todayInTimezone(hotel.timezone, ctx.now())
-
-    // `lock: true` — the planned rooms are row-locked before their coverage is read (see planOverrideApplication).
-    const plan = await planOverrideApplication(hotelScoped, tenant, period, input, today, { lock: true })
-
-    if (input.onConflict === 'FAIL' && plan.skipped.length > 0) {
-      throw new ConflictError('OVERRIDE_CONFLICT', 'One or more rooms could not receive this override', { skipped: plan.skipped })
-    }
-
-    if (plan.applied.length > 0) {
-      try {
-        await hotelScoped.roomCapacityOverrides.insertMany(plan.applied.map(a => ({
-          roomId: a.roomId,
-          periodId: period.id,
-          validFrom: period.startDate,
-          validTo: period.endDate,
-          physicalBeds: a.after.physicalBeds,
-          sellableCapacity: a.after.sellableCapacity,
-          reason: input.reason ?? null,
-          createdBy: ctx.identity.userId,
-        })))
-      }
-      catch (error) {
-        throw translateOverrideWriteError(error)
-      }
-      // A lower seasonal capacity may not strand pilgrims already booked in the period (the rooms are locked).
-      await assertBookingsStillFit(tx, scope, { roomIds: plan.applied.map(a => a.roomId), from: period.startDate, to: period.endDate })
-    }
-
-    await recordAudit(tenant.audit, ctx.identity.userId, {
-      hotelId: hotel.id,
-      entityType: 'capacity_period',
-      entityId: period.id,
-      action: 'CAPACITY_OVERRIDES_APPLIED',
-      before: null,
-      after: { selector: input.selector, spec: input.spec, applied: plan.applied.length, skipped: plan.skipped.length },
-      reason: input.reason,
-    })
-
-    return { applied: plan.applied.length, skipped: plan.skipped }
+    return writeOverrides(ctx, tx, { id: hotel.id, timezone: hotel.timezone }, scope, period, input)
   })
+}
+
+/**
+ * The write half of `applyOverrides`, inside the caller's transaction (`period` already row-locked or created in it):
+ * plans with the rooms locked, refuses (`onConflict: 'FAIL'`) when a room is skipped, inserts the rows, checks the
+ * bookings still fit and writes one `CAPACITY_OVERRIDES_APPLIED` audit row.
+ */
+export async function writeOverrides(ctx: AuthContext, tx: Parameters<typeof hotelRepos>[0], hotel: { id: string, timezone: string }, scope: Parameters<typeof hotelRepos>[1], period: CapacityPeriodRow, input: ApplyOverridesInput): Promise<{ applied: number, skipped: SkippedOverridePlan[] }> {
+  const hotelScoped = hotelRepos(tx, scope)
+  const tenant = tenantRepos(tx, ctx.scope)
+  const today = todayInTimezone(hotel.timezone, ctx.now())
+
+  // `lock: true` — the planned rooms are row-locked before their coverage is read (see planOverrideApplication).
+  const plan = await planOverrideApplication(hotelScoped, tenant, period, input, today, { lock: true })
+
+  if (input.onConflict === 'FAIL' && plan.skipped.length > 0) {
+    throw new ConflictError('OVERRIDE_CONFLICT', 'One or more rooms could not receive this override', { skipped: plan.skipped })
+  }
+
+  if (plan.applied.length > 0) {
+    try {
+      await hotelScoped.roomCapacityOverrides.insertMany(plan.applied.map(a => ({
+        roomId: a.roomId,
+        periodId: period.id,
+        validFrom: period.startDate,
+        validTo: period.endDate,
+        physicalBeds: a.after.physicalBeds,
+        doubleBeds: a.after.doubleBeds,
+        sellableCapacity: a.after.sellableCapacity,
+        reason: input.reason ?? null,
+        createdBy: ctx.identity.userId,
+      })))
+    }
+    catch (error) {
+      throw translateOverrideWriteError(error)
+    }
+    // A lower seasonal capacity may not strand pilgrims already booked in the period (the rooms are locked).
+    await assertBookingsStillFit(tx, scope, { roomIds: plan.applied.map(a => a.roomId), from: period.startDate, to: period.endDate })
+  }
+
+  await recordAudit(tenant.audit, ctx.identity.userId, {
+    hotelId: hotel.id,
+    entityType: 'capacity_period',
+    entityId: period.id,
+    action: 'CAPACITY_OVERRIDES_APPLIED',
+    before: null,
+    after: { selector: input.selector, spec: input.spec, applied: plan.applied.length, skipped: plan.skipped.length },
+    reason: input.reason,
+  })
+
+  return { applied: plan.applied.length, skipped: plan.skipped }
 }
 
 /**
@@ -618,6 +629,7 @@ export async function listOverrides(ctx: AuthContext, hotelId: string, periodId:
     roomId: o.roomId,
     roomNumber: roomById.get(o.roomId)?.roomNumber ?? '',
     physicalBeds: o.physicalBeds,
+    doubleBeds: o.doubleBeds,
     sellableCapacity: o.sellableCapacity,
     reason: o.reason,
     createdAt: o.createdAt.toISOString(),
@@ -719,11 +731,16 @@ export async function getRoomCapacityTimeline(ctx: AuthContext, hotelId: string,
   if (!roomRow) throw new NotFoundError('ROOM_NOT_FOUND')
 
   const range = { from: query.from, to: query.to }
+  // ALL the room's overrides (one per season, few), not only the window's: the extent of the segments the window
+  // cuts depends on the boundaries outside it.
   const [versionRows, overrideRows] = await Promise.all([
     hotelScoped.roomBaseConfigs.versionsForRoom(roomRow.id),
-    hotelScoped.roomCapacityOverrides.findByRoomIds([roomRow.id], range),
+    hotelScoped.roomCapacityOverrides.findAllForRoom(roomRow.id),
   ])
-  const segments = capacitySegments(versionRows.map(toBaseVersion), overrideRows.map(toCapacityOverride), range)
+  const versions = versionRows.map(toBaseVersion)
+  const overrides = overrideRows.map(toCapacityOverride)
+  const segments = capacitySegments(versions, overrides, range)
+  const extent = segmentsExtent(versions, overrides, range)
 
   // S13: refs hold EXACTLY the periods the returned segments reference — derived from the segments,
   // not from the override rows, since an override row on nights where the room is not in inventory
@@ -733,5 +750,6 @@ export async function getRoomCapacityTimeline(ctx: AuthContext, hotelId: string,
   const refs: Record<string, PeriodRef> = {}
   for (const p of periods) refs[p.id] = { id: p.id, name: p.name, kind: p.kind as CapacityPeriodKind, startDate: p.startDate, endDate: p.endDate }
 
-  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, segments, refs: { periods: refs } }
+  const openedOn = versions.reduce<IsoDate | null>((first, v) => (first === null || v.validFrom < first ? v.validFrom : first), null)
+  return { range, meta: { today: todayInTimezone(hotel.timezone, ctx.now()) }, openedOn, segments, extent, refs: { periods: refs } }
 }

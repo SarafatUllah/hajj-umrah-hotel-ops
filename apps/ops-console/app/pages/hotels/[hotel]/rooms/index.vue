@@ -9,6 +9,7 @@ import type { BlockRoom } from '../../../../utils/inventory'
  */
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
+const floorRoomsSaved = useFloorRoomsSaved()
 const router = useRouter()
 const { queryOf, setQuery, searchOf, pageOf } = useUrlQuery()
 const api = useApi()
@@ -87,7 +88,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
 </script>
 
 <template>
-  <HotelFrame :title="t('nav.rooms')">
+  <HotelFrame tab="rooms" :title="t('nav.rooms')">
     <template #actions>
       <template v-if="canManage">
         <UButton icon="i-lucide-plus" :disabled="isInactive" @click="drawer = 'many'">{{ t('rooms.addMany') }}</UButton>
@@ -137,7 +138,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
             <td class="px-4 py-2 font-semibold tabular"><NuxtLink :to="roomLink(room)" class="hover:underline" dir="ltr">{{ room.roomNumber }}</NuxtLink></td>
             <td class="whitespace-nowrap px-4 py-2"><bdi>{{ room.floor.label }}</bdi></td>
             <td class="whitespace-nowrap px-4 py-2"><bdi>{{ room.roomType.name }}</bdi></td>
-            <td class="px-4 py-2 text-end tabular">{{ room.effective?.physicalBeds ?? '—' }}</td>
+            <td class="whitespace-nowrap px-4 py-2 text-end tabular">{{ room.effective?.physicalBeds ?? '—' }}<span v-if="room.effective?.doubleBeds" class="text-small text-(--fg-muted)"> · {{ t('beds.doubles', { count: room.effective.doubleBeds }, room.effective.doubleBeds) }}</span></td>
             <td class="px-4 py-2 text-end tabular">
               {{ room.effective?.sellableCapacity ?? '—' }}
               <UBadge v-if="room.effective?.period" color="secondary" variant="soft" size="sm" class="ms-1"><bdi>{{ room.effective.period.name }}</bdi></UBadge>
@@ -154,7 +155,7 @@ const roomLink = (room: RoomListItem) => `/hotels/${encodeURIComponent(hotel.val
     <UPagination v-if="(rooms.data.value?.total ?? 0) > PAGE_SIZE" v-model:page="page" :total="rooms.data.value!.total" :items-per-page="PAGE_SIZE" class="self-center" />
 
     <template v-if="hotel">
-      <BulkRoomsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="created => changed(t('rooms.created', { count: created.length }, created.length))" />
+      <BulkRoomsDrawer :open="drawer === 'many'" :hotel="hotel" @update:open="value => { if (!value) drawer = null }" @saved="result => changed(floorRoomsSaved(result))" />
       <RoomDrawer :open="drawer === 'one'" :hotel="hotel" :room="null" @update:open="value => { if (!value) drawer = null }" @saved="room => changed(t('rooms.savedNamed', { room: room.roomNumber }))" />
       <BlockDrawer :open="drawer === 'block'" :hotel="hotel" :rooms="blockRooms" @update:open="value => { if (!value) drawer = null }" @saved="blocks => changed(t('blocks.saved', { count: blocks.length }, blocks.length))" />
     </template>

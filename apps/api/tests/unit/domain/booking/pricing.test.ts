@@ -37,10 +37,10 @@ describe('priceStay', () => {
     expect(isUnpriced(priced)).toBe(false)
     if (isUnpriced(priced)) return
     expect(priced.lines).toEqual([
-      { night: '2027-06-29', kind: 'PERSON', roomTypeId: 'quad', quantity: 7, unitAmountHalalas: 38000, amountHalalas: 266000, vatIncluded: true },
-      { night: '2027-06-29', kind: 'EXTRA_BED', roomTypeId: 'quad', quantity: 1, unitAmountHalalas: 8000, amountHalalas: 8000, vatIncluded: true },
-      { night: '2027-06-30', kind: 'PERSON', roomTypeId: 'quad', quantity: 7, unitAmountHalalas: 38000, amountHalalas: 266000, vatIncluded: true },
-      { night: '2027-06-30', kind: 'EXTRA_BED', roomTypeId: 'quad', quantity: 1, unitAmountHalalas: 8000, amountHalalas: 8000, vatIncluded: true },
+      { night: '2027-06-29', kind: 'PERSON', roomTypeId: 'quad', quantity: 7, unitAmountHalalas: 38000, amountHalalas: 266000, vatIncluded: true, priceAdjustmentHalalas: 0 },
+      { night: '2027-06-29', kind: 'EXTRA_BED', roomTypeId: 'quad', quantity: 1, unitAmountHalalas: 8000, amountHalalas: 8000, vatIncluded: true, priceAdjustmentHalalas: 0 },
+      { night: '2027-06-30', kind: 'PERSON', roomTypeId: 'quad', quantity: 7, unitAmountHalalas: 38000, amountHalalas: 266000, vatIncluded: true, priceAdjustmentHalalas: 0 },
+      { night: '2027-06-30', kind: 'EXTRA_BED', roomTypeId: 'quad', quantity: 1, unitAmountHalalas: 8000, amountHalalas: 8000, vatIncluded: true, priceAdjustmentHalalas: 0 },
     ])
     expect(priced).toMatchObject({ totalHalalas: 548000, source: 'PUBLIC' })
   })
@@ -58,7 +58,22 @@ describe('priceStay', () => {
 
   it('the quote\'s unit wins over the booking type\'s default (a FAMILY quoted per person is charged per person)', () => {
     const priced = priceStay({ ...stay, checkOut: '2027-06-30', unit: 'PER_ROOM_NIGHT', rates: [], quote: { amountHalalas: 30000, unit: 'PER_PERSON_NIGHT', vatIncluded: true }, rooms: [{ roomTypeId: 'quad', seats: 3, extraBeds: 0 }, { roomTypeId: 'quad', seats: 2, extraBeds: 0 }] })
-    expect(isUnpriced(priced) ? null : priced.lines).toEqual([{ night: '2027-06-29', kind: 'PERSON', roomTypeId: 'quad', quantity: 5, unitAmountHalalas: 30000, amountHalalas: 150000, vatIncluded: true }])
+    expect(isUnpriced(priced) ? null : priced.lines).toEqual([{ night: '2027-06-29', kind: 'PERSON', roomTypeId: 'quad', quantity: 5, unitAmountHalalas: 30000, amountHalalas: 150000, vatIncluded: true, priceAdjustmentHalalas: 0 }])
+  })
+
+  it('a room with its own price gets its own line: the type\'s price plus its difference, never below zero', () => {
+    const priced = priceStay({ ...stay, checkOut: '2027-06-30', unit: 'PER_ROOM_NIGHT', rates: [rate({ unit: 'PER_ROOM_NIGHT', amountHalalas: 2000 })], rooms: [
+      { roomTypeId: 'quad', seats: 2, extraBeds: 0 },
+      { roomTypeId: 'quad', seats: 2, extraBeds: 0, priceAdjustmentHalalas: 500 },
+      { roomTypeId: 'quad', seats: 2, extraBeds: 0, priceAdjustmentHalalas: -5000 },
+    ] })
+    expect(isUnpriced(priced) ? null : priced.lines.map(l => [l.priceAdjustmentHalalas, l.quantity, l.unitAmountHalalas])).toEqual([[-5000, 1, 0], [0, 1, 2000], [500, 1, 2500]])
+    expect(priced).toMatchObject({ totalHalalas: 4500 })
+  })
+
+  it('a quote\'s agreed price ignores the rooms\' own differences', () => {
+    const quoted = priceStay({ ...stay, checkOut: '2027-06-30', unit: 'PER_ROOM_NIGHT', rates: [], quote: { amountHalalas: 3000, unit: 'PER_ROOM_NIGHT', vatIncluded: true }, rooms: [{ roomTypeId: 'quad', seats: 2, extraBeds: 0, priceAdjustmentHalalas: 500 }] })
+    expect(quoted).toMatchObject({ totalHalalas: 3000, lines: [expect.objectContaining({ priceAdjustmentHalalas: 0 })] })
   })
 
   it('a room type with nobody to charge needs no price (e.g. only infants in it)', () => {

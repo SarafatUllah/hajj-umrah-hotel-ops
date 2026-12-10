@@ -70,7 +70,10 @@ export function priceRooms(facts: StayFacts, input: StaySearchInput, rooms: read
     ...facts.pricing,
     checkIn: input.checkIn,
     checkOut: input.checkOut,
-    rooms: rooms.map(r => ({ roomTypeId: facts.rooms.get(r.roomId)!.roomTypeId, seats: r.seats - r.extraBeds, extraBeds: r.extraBeds, alreadyPaid: paidRoomIds.has(r.roomId) })),
+    rooms: rooms.map((r) => {
+      const room = facts.rooms.get(r.roomId)!
+      return { roomTypeId: room.roomTypeId, priceAdjustmentHalalas: room.priceAdjustmentHalalas, seats: r.seats - r.extraBeds, extraBeds: r.extraBeds, alreadyPaid: paidRoomIds.has(r.roomId) }
+    }),
   })
 }
 

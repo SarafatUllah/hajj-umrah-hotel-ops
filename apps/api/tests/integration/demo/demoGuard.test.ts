@@ -8,7 +8,7 @@ import { resolveAuthContext } from '../../../server/security/authContext'
 import { authenticate } from '../../../server/services/auth.service'
 import { resetDemoData } from '../../../server/services/demo.service'
 import { resetEnvCache } from '../../../server/utils/env'
-import { hashPassword } from '../../../server/utils/password'
+import { hashPassword } from '../../../server/security/password'
 import { fingerprintOrganization } from '../../support/fingerprint'
 import { closeTestDb, getTestDb, truncateAllTables } from '../support/testDb'
 

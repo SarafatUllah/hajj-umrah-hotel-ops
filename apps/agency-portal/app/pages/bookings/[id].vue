@@ -106,7 +106,7 @@ const printReceipt = () => window.print()
       <ErrorState v-if="confirmedStatus && receipt.error.value" :error="receipt.error.value" @retry="receipt.refetch()" />
       <section v-else-if="confirmedStatus && receipt.data.value" aria-labelledby="receipt-heading" class="surface-panel flex flex-col items-center gap-4 p-6">
         <h2 id="receipt-heading" class="text-section self-start">{{ t('receipt.title') }}</h2>
-        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" />
+        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" :hotel-code="receipt.data.value.hotel.code" />
         <UButton color="neutral" variant="outline" icon="i-lucide-printer" class="print:hidden" @click="printReceipt">{{ t('receipt.print') }}</UButton>
       </section>
 

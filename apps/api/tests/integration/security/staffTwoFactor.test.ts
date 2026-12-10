@@ -9,7 +9,7 @@ import type { OrganizationScope } from '../../../server/security/scope'
 import { totpCodeAt, totpStepAt } from '../../../server/security/totp'
 import { login, type LoginInput } from '../../../server/services/auth.service'
 import { beginTwoFactorSetup, confirmTwoFactorSetup, disableTwoFactor, getTwoFactorStatus, resetTwoFactor } from '../../../server/services/twoFactorService'
-import { hashPassword } from '../../../server/utils/password'
+import { hashPassword } from '../../../server/security/password'
 import { makeOrg, makeRole, makeUser, makeUserWithPermissions } from '../../support/fixtures'
 import { closeTestDb, getTestDb, truncateAllTables } from '../support/testDb'
 

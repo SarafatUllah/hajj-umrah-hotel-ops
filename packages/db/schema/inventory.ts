@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { organizationColumn as orgCol, timestampColumns as stamps } from './columns'
+import { MAX_ROOM_PRICE_ADJUSTMENT_HALALAS } from '@hajj/contracts/constants/pricing'
 import { hotel } from './hotel'
 
 export const floor = pgTable('floor', {
@@ -24,6 +25,8 @@ export const roomType = pgTable('room_type', {
   code: text('code').notNull(),
   name: text('name').notNull(),
   defaultPhysicalBeds: integer('default_physical_beds').notNull(),
+  /** How many of the default beds are double beds; the rest are single (a double sleeps two, a single one). */
+  defaultDoubleBeds: integer('default_double_beds').notNull().default(0),
   defaultSellableCapacity: integer('default_sellable_capacity').notNull(),
   description: text('description'),
   sortOrder: integer('sort_order').notNull().default(0),
@@ -33,6 +36,7 @@ export const roomType = pgTable('room_type', {
   unique('room_type_org_id_unique').on(t.organizationId, t.id),
   unique('room_type_org_code_unique').on(t.organizationId, t.code),
   check('room_type_beds_check', sql`${t.defaultPhysicalBeds} between 1 and 30`),
+  check('room_type_double_beds_check', sql`${t.defaultDoubleBeds} between 0 and ${t.defaultPhysicalBeds}`),
   check('room_type_sellable_check', sql`${t.defaultSellableCapacity} between 0 and 30`),
 ])
 
@@ -53,6 +57,11 @@ export const room = pgTable('room', {
   roomNumber: text('room_number').notNull(),
   features: text('features').array().notNull().default(sql`'{}'::text[]`),
   notes: text('notes'),
+  /**
+   * This room's difference from its room type's price, in halalas (+ dearer, − cheaper; 0 = the type's price). Added
+   * to every rate of the type (each season, public and agency default, per person or per room); never to a quote.
+   */
+  priceAdjustmentHalalas: integer('price_adjustment_halalas').notNull().default(0),
   ...stamps(),
 }, t => [
   unique('room_org_hotel_id_unique').on(t.organizationId, t.hotelId, t.id),
@@ -63,6 +72,7 @@ export const room = pgTable('room', {
   index('room_hotel_floor_idx').on(t.organizationId, t.hotelId, t.floorId),
   index('room_type_idx').on(t.organizationId, t.roomTypeId),
   check('room_number_check', sql`char_length(btrim(${t.roomNumber})) between 1 and 20`),
+  check('room_price_adjustment_check', sql`${t.priceAdjustmentHalalas} between ${sql.raw(String(-MAX_ROOM_PRICE_ADJUSTMENT_HALALAS))} and ${sql.raw(String(MAX_ROOM_PRICE_ADJUSTMENT_HALALAS))}`),
 ])
 
 /**
@@ -81,6 +91,8 @@ export const roomBaseConfig = pgTable('room_base_config', {
   validFrom: date('valid_from', { mode: 'string' }).notNull(),
   validTo: date('valid_to', { mode: 'string' }),
   physicalBeds: integer('physical_beds').notNull(),
+  /** How many of `physical_beds` are double beds; the rest are single. */
+  doubleBeds: integer('double_beds').notNull().default(0),
   sellableCapacity: integer('sellable_capacity').notNull(),
   origin: text('origin').notNull().default('MANUAL'),
   reason: text('reason'),
@@ -96,6 +108,7 @@ export const roomBaseConfig = pgTable('room_base_config', {
   index('room_base_config_room_idx').on(t.organizationId, t.hotelId, t.roomId),
   check('room_base_config_range_check', sql`${t.validTo} is null or ${t.validFrom} <= ${t.validTo}`),
   check('room_base_config_beds_check', sql`${t.physicalBeds} between 1 and 30`),
+  check('room_base_config_double_beds_check', sql`${t.doubleBeds} between 0 and ${t.physicalBeds}`),
   check('room_base_config_sellable_check', sql`${t.sellableCapacity} between 0 and 30`),
   check('room_base_config_origin_check', sql`${t.origin} in ('ROOM_TYPE_DEFAULT', 'MANUAL', 'BULK', 'SEED')`),
 ])
@@ -141,6 +154,8 @@ export const roomCapacityOverride = pgTable('room_capacity_override', {
   validFrom: date('valid_from', { mode: 'string' }).notNull(),
   validTo: date('valid_to', { mode: 'string' }).notNull(),
   physicalBeds: integer('physical_beds').notNull(),
+  /** How many of `physical_beds` are double beds; the rest are single. */
+  doubleBeds: integer('double_beds').notNull().default(0),
   sellableCapacity: integer('sellable_capacity').notNull(),
   reason: text('reason'),
   createdBy: uuid('created_by'),
@@ -158,6 +173,7 @@ export const roomCapacityOverride = pgTable('room_capacity_override', {
   index('room_override_period_idx').on(t.organizationId, t.hotelId, t.periodId),
   index('room_override_period_dates_idx').on(t.periodId, t.validFrom, t.validTo),
   check('room_override_beds_check', sql`${t.physicalBeds} between 1 and 30`),
+  check('room_override_double_beds_check', sql`${t.doubleBeds} between 0 and ${t.physicalBeds}`),
   check('room_override_sellable_check', sql`${t.sellableCapacity} between 0 and 30`),
 ])
 

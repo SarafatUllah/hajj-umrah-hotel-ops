@@ -118,7 +118,7 @@ const saveDetails = useMutation({
       <ErrorState v-if="confirmed && receipt.error.value" :error="receipt.error.value" @retry="receipt.refetch()" />
       <section v-else-if="confirmed && receipt.data.value" aria-labelledby="receipt-heading" class="surface-panel flex flex-col items-center gap-4 p-6">
         <h2 id="receipt-heading" class="text-section self-start">{{ t('receipt.title') }}</h2>
-        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" />
+        <ReceiptQr :token="receipt.data.value.qrToken" :booking-no="receipt.data.value.bookingNo" :hotel-code="receipt.data.value.hotel.code" />
         <UButton color="neutral" variant="outline" icon="i-lucide-printer" class="print:hidden" @click="printReceipt">{{ t('receipt.print') }}</UButton>
       </section>
 
@@ -132,7 +132,7 @@ const saveDetails = useMutation({
         @confirm="withdraw.mutate()"
       />
 
-      <USlideover :open="!!editing" :title="editing ? t('guest.place', { n: editing.slotNo }) : ''" @update:open="value => { if (!value) editing = null }">
+      <AppSlideover resize-key="public-booking-guest" :open="!!editing" :title="editing ? t('guest.place', { n: editing.slotNo }) : ''" @update:open="value => { if (!value) editing = null }">
         <template #body>
           <UForm :state="details" :validate="validateDetails" class="flex flex-col gap-4" @submit="saveDetails.mutate()">
             <GuestFields v-model="details" />
@@ -140,7 +140,7 @@ const saveDetails = useMutation({
             <UButton type="submit" :loading="saveDetails.isPending.value" class="self-start">{{ t('common.save') }}</UButton>
           </UForm>
         </template>
-      </USlideover>
+      </AppSlideover>
     </template>
   </div>
 </template>

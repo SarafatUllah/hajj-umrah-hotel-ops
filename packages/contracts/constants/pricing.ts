@@ -20,3 +20,6 @@ export type PriceSource = typeof PRICE_SOURCES[number]
 /** One line of a booking's per-night price (v7 §16 booking_price_line). */
 export const PRICE_LINE_KINDS = ['ROOM', 'PERSON', 'EXTRA_BED'] as const
 export type PriceLineKind = typeof PRICE_LINE_KINDS[number]
+
+/** The most a room's own price may differ from its room type's, either way (halalas: 10,000 SAR). */
+export const MAX_ROOM_PRICE_ADJUSTMENT_HALALAS = 1_000_000

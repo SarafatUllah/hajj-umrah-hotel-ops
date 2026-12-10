@@ -62,7 +62,7 @@ const minEnd = computed(() => (phase.value === 'ACTIVE' ? addDays(props.hotel.to
 </script>
 
 <template>
-  <USlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" :title="season ? t('seasons.edit', { name: season.name }) : t('seasons.new')" :description="t('seasons.labelHelp')">
+  <AppSlideover v-bind="heldWhile(save.isPending.value)" v-model:open="open" resize-key="SeasonDrawer" :title="season ? t('seasons.edit', { name: season.name }) : t('seasons.new')" :description="t('seasons.labelHelp')">
     <template #body>
       <UForm ref="formRef" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save.mutate()">
         <HotelStamp :hotel="hotel" />
@@ -82,5 +82,5 @@ const minEnd = computed(() => (phase.value === 'ACTIVE' ? addDays(props.hotel.to
         </div>
       </UForm>
     </template>
-  </USlideover>
+  </AppSlideover>
 </template>

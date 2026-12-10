@@ -1,13 +1,13 @@
 import type { CreateRoomTypeInput, ListRoomTypesQuery, UpdateRoomTypeInput } from '@hajj/contracts/schemas/roomType'
 import { todayInTimezone } from '@hajj/contracts/utils/dates'
 import { translateDbError } from '../errors/dbErrors'
-import { ConflictError, NotFoundError } from '../errors/domainError'
+import { ConflictError, NotFoundError, ValidationError } from '../errors/domainError'
 import { tenantRepos } from '../repositories'
 import type { RoomTypePatch, RoomTypeRow } from '../repositories/tenant'
 import type { AuthContext } from '../security/authContext'
-import { requireAllHotels, requireOrgPermission } from '../security/authorize'
+import { authorizeHotel, requireAllHotels, requireOrgPermission } from '../security/authorize'
 import { recordAudit } from './audit'
-import type { RoomTypeListItem } from '@hajj/contracts/types/hotel'
+import type { HotelRoomTypeUsage, RoomTypeListItem } from '@hajj/contracts/types/hotel'
 
 export type { RoomTypeListItem }
 
@@ -17,6 +17,7 @@ function toRoomTypeListItem(row: RoomTypeRow, usageCounts?: ReadonlyMap<string, 
     code: row.code,
     name: row.name,
     defaultPhysicalBeds: row.defaultPhysicalBeds,
+    defaultDoubleBeds: row.defaultDoubleBeds,
     defaultSellableCapacity: row.defaultSellableCapacity,
     description: row.description,
     sortOrder: row.sortOrder,
@@ -52,6 +53,17 @@ export async function listRoomTypes(ctx: AuthContext, query: ListRoomTypesQuery)
   const usageCounts = ctx.authz.allHotels ? await computeUsageCounts(ctx) : undefined
 
   return rows.map(row => toRoomTypeListItem(row, usageCounts))
+}
+
+/**
+ * Rooms in inventory tonight at ONE hotel, per room type (that hotel's Room types tab): `room.view` in that hotel is
+ * enough — a hotel's own staff may count their own rooms. Only the organization-wide count stays `allHotels`-only.
+ * The same grouped query as `usageCounts` above, given that one hotel and its own local today.
+ */
+export async function hotelRoomTypeUsage(ctx: AuthContext, hotelId: string): Promise<HotelRoomTypeUsage> {
+  const { hotel } = await authorizeHotel(ctx, 'room.view', hotelId, { allowInactive: true })
+  const counts = await tenantRepos(ctx.db, ctx.scope).roomTypes.usageCounts([{ hotelId: hotel.id, asOf: todayInTimezone(hotel.timezone, ctx.now()) }])
+  return Object.fromEntries(counts)
 }
 
 export async function createRoomType(ctx: AuthContext, input: CreateRoomTypeInput): Promise<RoomTypeListItem> {
@@ -127,6 +139,10 @@ export async function updateRoomType(ctx: AuthContext, roomTypeId: string, patch
     const current = await loadRoomTypeInScope(repos, roomTypeId)
 
     const { before, after, changed } = diffRoomTypeFields(current, patch)
+    // The double beds count among the beds — checked on the type as it will be, either sent alone.
+    const beds = (changed.defaultPhysicalBeds as number | undefined) ?? current.defaultPhysicalBeds
+    const doubles = (changed.defaultDoubleBeds as number | undefined) ?? current.defaultDoubleBeds
+    if (doubles > beds) throw new ValidationError('DOUBLE_BEDS_EXCEED_BEDS', 'Double beds are counted among the beds: at most as many as the beds')
 
     // No-op patch: zero writes, zero audit rows, updated_at untouched — and (by construction, since
     // only the room_type row itself is ever touched here) no room is ever mutated by editing defaults.

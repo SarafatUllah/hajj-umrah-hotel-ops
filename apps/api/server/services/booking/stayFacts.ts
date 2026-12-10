@@ -5,7 +5,7 @@ import type { StaySearchInput } from '@hajj/contracts/schemas/booking'
 import { eachDate, type IsoDate } from '@hajj/contracts/utils/dates'
 import type { MixRule, PlannerInput, PlannerRoom, StayHeadcount } from '../../domain/booking/allocation/planner'
 import { describeStayRooms, type Stay, type StayRoom, stayNights } from '../../domain/booking/allocation/stayRooms'
-import { defaultUnitFor, type ExtraBedPrice, type QuoteTerms, type RateRule, unitPriceFor } from '../../domain/booking/pricing'
+import { adjustedUnitPrice, defaultUnitFor, type ExtraBedPrice, type QuoteTerms, type RateRule, unitPriceFor } from '../../domain/booking/pricing'
 import { ValidationError } from '../../errors/domainError'
 import { bookingRepos, hotelRepos } from '../../repositories'
 import type { BookingRow, BookingSettingRow } from '../../repositories/booking'
@@ -59,12 +59,13 @@ export function headcountOf(input: StaySearchInput, settings: Pick<BookingSettin
 }
 
 /** A room type's price for the whole stay per unit (a person or a room), or null when some night has none. */
-function stayPriceOfType(roomTypeId: string, nights: readonly IsoDate[], pricing: StayPricing): number | null {
+/** One unit's price (a person or a room) over the stay's nights for a type and a room's own difference; null = unpriced. */
+function stayUnitPrice(roomTypeId: string, adjustment: number, nights: readonly IsoDate[], pricing: StayPricing): number | null {
   let total = 0
   for (const night of nights) {
     const price = unitPriceFor({ night, roomTypeId, unit: pricing.quote?.unit ?? pricing.unit, rates: pricing.rates, quote: pricing.quote, agencyDefault: pricing.agencyDefault })
     if (!price) return null
-    total += price.amountHalalas
+    total += adjustedUnitPrice(price, adjustment).amountHalalas
   }
   return total
 }
@@ -96,7 +97,7 @@ export async function loadStayRooms(args: { db: Db, hotelScope: HotelScope, stay
   const claims = except ? allClaims.filter(c => c.bookingId !== except) : allClaims
   const levels = new Map(floors.map(f => [f.id, f.level]))
   const rooms = describeStayRooms({
-    rooms: roomInputs.filter(r => levels.has(r.floorId)).map(r => ({ id: r.roomId, roomNumber: r.roomNumber, roomTypeId: r.roomTypeId, floorLevel: levels.get(r.floorId)!, calendar: r })),
+    rooms: roomInputs.filter(r => levels.has(r.floorId)).map(r => ({ id: r.roomId, roomNumber: r.roomNumber, roomTypeId: r.roomTypeId, floorLevel: levels.get(r.floorId)!, priceAdjustmentHalalas: r.priceAdjustmentHalalas ?? 0, calendar: r })),
     stay: args.stay,
     claims,
     seats,
@@ -141,11 +142,17 @@ export async function loadStayFacts(args: {
     extraBedPrices: policies.map(p => ({ roomTypeId: p.roomTypeId, amountHalalas: p.amountHalalas, vatIncluded: p.vatIncluded })),
   }
   const nightList = eachDate(stayNights(stay))
-  const typePrices = new Map([...new Set(rooms.map(r => r.roomTypeId))].map(type => [type, stayPriceOfType(type, nightList, pricing)]))
+  // Each room ranks by its own price (its type's plus its difference), so the cheaper room of a type is picked first.
+  const unitPrices = new Map<string, number | null>()
+  const unitPriceOf = (room: { roomTypeId: string, priceAdjustmentHalalas: number }): number | null => {
+    const key = `${room.roomTypeId}|${room.priceAdjustmentHalalas}`
+    if (!unitPrices.has(key)) unitPrices.set(key, stayUnitPrice(room.roomTypeId, room.priceAdjustmentHalalas, nightList, pricing))
+    return unitPrices.get(key)!
+  }
   const perPerson = (args.quote?.unit ?? pricing.unit) === 'PER_PERSON_NIGHT'
   const priced: PlannerRoom[] = rooms.flatMap((room) => {
-    const price = typePrices.get(room.roomTypeId)
-    return price === null || price === undefined ? [] : [{ ...room, price: perPerson ? price * room.capacity : price }]
+    const price = unitPriceOf(room)
+    return price === null ? [] : [{ ...room, price: perPerson ? price * room.capacity : price }]
   })
 
   const ownerKey = args.ownerKey !== undefined ? args.ownerKey : args.booker.kind === 'AGENCY' ? agencyOwnerKey(args.booker.agencyId) : null

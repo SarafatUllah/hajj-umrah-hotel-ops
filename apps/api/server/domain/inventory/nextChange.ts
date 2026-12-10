@@ -2,14 +2,14 @@ import { type IsoDate, addDays } from '@hajj/contracts/utils/dates'
 import { MAX_CALENDAR_DAYS } from '@hajj/contracts/constants/inventory'
 import { type BaseVersion, type CapacityOverride, type CapacitySegment, type CapacitySource, capacitySegments } from './capacity'
 
-export interface NextChangeCapacity { physicalBeds: number, sellableCapacity: number, source: CapacitySource, periodId: string | null }
+export interface NextChangeCapacity { physicalBeds: number, doubleBeds: number, sellableCapacity: number, source: CapacitySource, periodId: string | null }
 
 export type NextChange =
   | { kind: 'CAPACITY' | 'ENTERS_INVENTORY', date: IsoDate, capacity: NextChangeCapacity }
   | { kind: 'LEAVES_INVENTORY', date: IsoDate }
 
 function toCapacity(seg: CapacitySegment): NextChangeCapacity {
-  return { physicalBeds: seg.physicalBeds, sellableCapacity: seg.sellableCapacity, source: seg.source, periodId: seg.periodId }
+  return { physicalBeds: seg.physicalBeds, doubleBeds: seg.doubleBeds, sellableCapacity: seg.sellableCapacity, source: seg.source, periodId: seg.periodId }
 }
 
 /**

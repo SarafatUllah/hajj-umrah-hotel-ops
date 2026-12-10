@@ -56,7 +56,7 @@ function calendar(ctx: AuthContext, hotelId: string, q: Partial<RoomCalendarQuer
 }
 
 const numbers = (r: RoomCalendarDto) => r.rooms.map(x => x.roomNumber)
-const seg = (from: string, to: string, rest: Partial<RoomCalendarDto['rooms'][number]['segments'][number]>) => ({ from, to, status: 'AVAILABLE', sellable: true, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [], ...rest })
+const seg = (from: string, to: string, rest: Partial<RoomCalendarDto['rooms'][number]['segments'][number]>) => ({ from, to, status: 'AVAILABLE', sellable: true, doubleBeds: 0, capacitySource: 'BASE', periodId: null, blockIds: [], bookingIds: [], ...rest })
 
 /** A JSON round trip leaves the payload unchanged and the text has no NaN/Infinity token. */
 function expectJsonSafe(payload: unknown) {
@@ -205,7 +205,7 @@ describe('2. every filter', () => {
     expect(all.total).toBe(7)
     const withOut = await calendar(h.ctx, h.hotel.id, { ...MARCH, includeOutOfInventory: true })
     expect(numbers(withOut)).toEqual(['B1', '101', '102', '110', '4', '40', '41', '401'])
-    expect(withOut.rooms.find(r => r.roomNumber === '41')!.segments).toEqual([{ from: '2027-03-01', to: '2027-03-31', status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }])
+    expect(withOut.rooms.find(r => r.roomNumber === '41')!.segments).toEqual([{ from: '2027-03-01', to: '2027-03-31', status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, doubleBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }])
   })
 
   it('floor, room type, and a foreign / unknown floor or type id (nothing, never an error that leaks)', async () => {
@@ -379,7 +379,7 @@ describe('3. Hajj visible in the calendar; retirement and commissioning boundari
       seg('2027-05-01', '2027-07-31', { physicalBeds: 6, sellableCapacity: 6, capacitySource: 'PERIOD_OVERRIDE', periodId: hajj.id }),
       seg('2027-08-01', '2027-08-02', { physicalBeds: 4, sellableCapacity: 4 }),
     ])
-    const out = { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
+    const out = { status: 'NOT_IN_INVENTORY', sellable: false, physicalBeds: null, doubleBeds: null, sellableCapacity: null, capacitySource: null, periodId: null, blockIds: [], bookingIds: [] }
     expect(rows.get('402')).toEqual([seg('2027-04-29', '2027-05-31', { physicalBeds: 5, sellableCapacity: 5 }), { from: '2027-06-01', to: '2027-08-02', ...out }])
     expect(rows.get('404')).toEqual([{ from: '2027-04-29', to: '2027-07-14', ...out }, seg('2027-07-15', '2027-08-02', { physicalBeds: 2, sellableCapacity: 2 })])
     expect(r.refs.periods).toEqual({ [hajj.id]: { name: 'Hajj 2027', kind: 'HAJJ', startDate: '2027-05-01', endDate: '2027-07-31' } })

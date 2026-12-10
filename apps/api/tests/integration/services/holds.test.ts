@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { and, eq, sql } from 'drizzle-orm'
-import { booking, bookingChange, bookingGuest, bookingPriceLine, bookingRoom, guestStay } from '@hajj/db/schema'
+import { booking, bookingChange, bookingGuest, bookingPriceLine, bookingRoom, guestStay, room } from '@hajj/db/schema'
 import type { Database } from '@hajj/db/client'
 import { type HoldRequestInput, holdRequestSchema, type StaySearchInput, staySearchSchema } from '@hajj/contracts/schemas/booking'
 import { bookingOrgRepos, bookingRepos } from '../../../server/repositories'
@@ -74,6 +74,21 @@ describe('search and hold (v7 §9–10)', () => {
     // The held rooms are gone from the next search, which stays near the agency's rooms.
     const next = await searchStay(db, env.scope, env.agency, stay(env.hotel.id, { maleCount: 4, femaleCount: 0, totalCount: 4 }), NOW)
     expect(next.options[0]!.rooms.map(r => r.roomNumber)).toEqual(['102'])
+  })
+
+  it('a room with its own lower price is picked first among the nearest, and priced at its own price', async () => {
+    const env = await setup()
+    await db.update(room).set({ priceAdjustmentHalalas: -5000 }).where(eq(room.id, env.rooms['102']!))
+    const search = stay(env.hotel.id, { maleCount: 4, femaleCount: 0, totalCount: 4 })
+
+    const { options } = await searchStay(db, env.scope, env.agency, search, NOW)
+
+    expect(options[0]!.rooms.map(r => r.roomNumber)).toEqual(['102'])
+    // 3 nights × 4 men × (agency default 350 − 50).
+    expect(options[0]).toMatchObject({ totalHalalas: 3 * 4 * 30000 })
+    const held = await placeHold(db, env.scope, env.agency, holdOf(search, options[0]!), NOW)
+    const lines = await db.select().from(bookingPriceLine).where(eq(bookingPriceLine.bookingId, held.id))
+    expect(lines.map(l => [l.priceAdjustmentHalalas, l.unitAmountHalalas])).toEqual([[-5000, 30000], [-5000, 30000], [-5000, 30000]])
   })
 
   it('concurrent holds of the same room: exactly one wins, the others are told to search again (409)', async () => {
